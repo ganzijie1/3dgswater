@@ -1,0 +1,334 @@
+{
+  "case": "waterfall",
+  "checkpoint": "E:\\game\\dev-gzj\\JST-Unity-World\\Tools\\TrajectoryFlowNetJst\\artifacts\\models_v3\\jst_waterfall_trajectoryflownet.pt",
+  "checkpoint_sha256": "27ed2249243a7852bfb9583261f7f7ecd14d73f54f0074cb30363cdfe3b4e05e",
+  "dataset_sha256": "1d53607433b3229fbf1ea72d9b322d9b0c55955ae0d43f4b3a65ef43c5e7dad5",
+  "evaluations": 846,
+  "history": [
+    {
+      "total": 17.958648681640625,
+      "trajectory": 0.0028604781255126,
+      "velocity": 0.0007653288193978369,
+      "compatibility": 0.6776968836784363,
+      "navier_stokes": 17.24622344970703,
+      "evaluation": 1,
+      "reynolds": 100.0
+    },
+    {
+      "total": 2.283508062362671,
+      "trajectory": 0.004333619028329849,
+      "velocity": 0.051507264375686646,
+      "compatibility": 0.6188662052154541,
+      "navier_stokes": 1.2092475891113281,
+      "evaluation": 25,
+      "reynolds": 101.77699279785156
+    },
+    {
+      "total": 1.0591061115264893,
+      "trajectory": 0.004499461967498064,
+      "velocity": 0.023389462381601334,
+      "compatibility": 0.4330099821090698,
+      "navier_stokes": 0.3939857482910156,
+      "evaluation": 50,
+      "reynolds": 104.57691955566406
+    },
+    {
+      "total": 0.6389434337615967,
+      "trajectory": 0.00452334713190794,
+      "velocity": 0.00993969663977623,
+      "compatibility": 0.30909278988838196,
+      "navier_stokes": 0.20509956777095795,
+      "evaluation": 75,
+      "reynolds": 107.2870101928711
+    },
+    {
+      "total": 0.4209350347518921,
+      "trajectory": 0.004354146774858236,
+      "velocity": 0.006279126740992069,
+      "compatibility": 0.20686955749988556,
+      "navier_stokes": 0.12029100209474564,
+      "evaluation": 100,
+      "reynolds": 110.51429748535156
+    },
+    {
+      "total": 0.2948360741138458,
+      "trajectory": 0.004135133698582649,
+      "velocity": 0.004616445861756802,
+      "compatibility": 0.13714644312858582,
+      "navier_stokes": 0.0794067308306694,
+      "evaluation": 125,
+      "reynolds": 114.2322998046875
+    },
+    {
+      "total": 0.21897050738334656,
+      "trajectory": 0.0039132204838097095,
+      "velocity": 0.0029292432591319084,
+      "compatibility": 0.09824806451797485,
+      "navier_stokes": 0.05815630033612251,
+      "evaluation": 150,
+      "reynolds": 117.60663604736328
+    },
+    {
+      "total": 0.16630913317203522,
+      "trajectory": 0.003667623270303011,
+      "velocity": 0.0021009379997849464,
+      "compatibility": 0.07353184372186661,
+      "navier_stokes": 0.0392935574054718,
+      "evaluation": 175,
+      "reynolds": 120.94210052490234
+    },
+    {
+      "total": 0.13543638586997986,
+      "trajectory": 0.0034089696127921343,
+      "velocity": 0.001629754202440381,
+      "compatibility": 0.05716606602072716,
+      "navier_stokes": 0.031142592430114746,
+      "evaluation": 200,
+      "reynolds": 124.14973449707031
+    },
+    {
+      "total": 0.11133851110935211,
+      "trajectory": 0.003186069894582033,
+      "velocity": 0.001383808790706098,
+      "compatibility": 0.044586118310689926,
+      "navier_stokes": 0.02382121980190277,
+      "evaluation": 225,
+      "reynolds": 127.10247039794922
+    },
+    {
+      "total": 0.091394804418087,
+      "trajectory": 0.0028838221915066242,
+      "velocity": 0.0010270248167216778,
+      "compatibility": 0.0341172069311142,
+      "navier_stokes": 0.02022317610681057,
+      "evaluation": 250,
+      "reynolds": 130.02029418945312
+    },
+    {
+      "total": 0.07564254850149155,
+      "trajectory": 0.0025496219750493765,
+      "velocity": 0.0007823597406968474,
+      "compatibility": 0.026067862287163734,
+      "navier_stokes": 0.017819592729210854,
+      "evaluation": 275,
+      "reynolds": 133.49473571777344
+    },
+    {
+      "total": 0.0634407177567482,
+      "trajectory": 0.002254724968224764,
+      "velocity": 0.0006350199691951275,
+      "compatibility": 0.02154511585831642,
+      "navier_stokes": 0.01426819059997797,
+      "evaluation": 300,
+      "reynolds": 135.91734313964844
+    },
+    {
+      "total": 0.054116807878017426,
+      "trajectory": 0.0019905567169189453,
+      "velocity": 0.0005449674790725112,
+      "compatibility": 0.01722794771194458,
+      "navier_stokes": 0.012623552232980728,
+      "evaluation": 325,
+      "reynolds": 138.424560546875
+    },
+    {
+      "total": 0.04526098445057869,
+      "trajectory": 0.0017435529734939337,
+      "velocity": 0.00045485771261155605,
+      "compatibility": 0.013435356318950653,
+      "navier_stokes": 0.010751236230134964,
+      "evaluation": 350,
+      "reynolds": 141.43211364746094
+    },
+    {
+      "total": 0.0380367636680603,
+      "trajectory": 0.001504190731793642,
+      "velocity": 0.00039762796950526536,
+      "compatibility": 0.01099448837339878,
+      "navier_stokes": 0.008819345384836197,
+      "evaluation": 375,
+      "reynolds": 143.92416381835938
+    },
+    {
+      "total": 0.031983017921447754,
+      "trajectory": 0.001254152855835855,
+      "velocity": 0.000354318181052804,
+      "compatibility": 0.008905014023184776,
+      "navier_stokes": 0.0077019305899739265,
+      "evaluation": 400,
+      "reynolds": 146.6959228515625
+    },
+    {
+      "total": 0.027268333360552788,
+      "trajectory": 0.0010760091245174408,
+      "velocity": 0.00031018798472359776,
+      "compatibility": 0.0073432307690382,
+      "navier_stokes": 0.006683507934212685,
+      "evaluation": 425,
+      "reynolds": 149.4536895751953
+    },
+    {
+      "total": 0.023048289120197296,
+      "trajectory": 0.0008943534921854734,
+      "velocity": 0.0002540043496992439,
+      "compatibility": 0.005911440588533878,
+      "navier_stokes": 0.006161277648061514,
+      "evaluation": 450,
+      "reynolds": 152.46275329589844
+    },
+    {
+      "total": 0.019465195015072823,
+      "trajectory": 0.000771929626353085,
+      "velocity": 0.0002119317214237526,
+      "compatibility": 0.004894690588116646,
+      "navier_stokes": 0.005155754275619984,
+      "evaluation": 475,
+      "reynolds": 154.73141479492188
+    },
+    {
+      "total": 0.016300678253173828,
+      "trajectory": 0.0006248041754588485,
+      "velocity": 0.00019540695939213037,
+      "compatibility": 0.003998686093837023,
+      "navier_stokes": 0.004490694031119347,
+      "evaluation": 500,
+      "reynolds": 157.54481506347656
+    },
+    {
+      "total": 0.014045572839677334,
+      "trajectory": 0.0005277227610349655,
+      "velocity": 0.00017847777053248137,
+      "compatibility": 0.003463360946625471,
+      "navier_stokes": 0.0038771620020270348,
+      "evaluation": 525,
+      "reynolds": 159.37530517578125
+    },
+    {
+      "total": 0.011762117967009544,
+      "trajectory": 0.00042599119478836656,
+      "velocity": 0.00015739248192403466,
+      "compatibility": 0.002901348751038313,
+      "navier_stokes": 0.0033417176455259323,
+      "evaluation": 550,
+      "reynolds": 161.58087158203125
+    },
+    {
+      "total": 0.0099561158567667,
+      "trajectory": 0.0003447596973273903,
+      "velocity": 0.0001422317000105977,
+      "compatibility": 0.0024706930853426456,
+      "navier_stokes": 0.0028999720234423876,
+      "evaluation": 575,
+      "reynolds": 163.6995086669922
+    },
+    {
+      "total": 0.008494438603520393,
+      "trajectory": 0.00028328498592600226,
+      "velocity": 0.00012663016968872398,
+      "compatibility": 0.0021209451369941235,
+      "navier_stokes": 0.0025276015512645245,
+      "evaluation": 600,
+      "reynolds": 165.62937927246094
+    },
+    {
+      "total": 0.007424228824675083,
+      "trajectory": 0.00024017703253775835,
+      "velocity": 0.00011464561976026744,
+      "compatibility": 0.0018963923212140799,
+      "navier_stokes": 0.002208901569247246,
+      "evaluation": 625,
+      "reynolds": 167.2114715576172
+    },
+    {
+      "total": 0.006510931067168713,
+      "trajectory": 0.00020288079394958913,
+      "velocity": 0.00010361411841586232,
+      "compatibility": 0.001696258201263845,
+      "navier_stokes": 0.001956951804459095,
+      "evaluation": 650,
+      "reynolds": 168.76724243164062
+    },
+    {
+      "total": 0.005646114703267813,
+      "trajectory": 0.00016931146092247218,
+      "velocity": 9.184575901599601e-05,
+      "compatibility": 0.0015040994621813297,
+      "navier_stokes": 0.0017141347052529454,
+      "evaluation": 675,
+      "reynolds": 170.44732666015625
+    },
+    {
+      "total": 0.005021248012781143,
+      "trajectory": 0.00014544560690410435,
+      "velocity": 8.163115126080811e-05,
+      "compatibility": 0.0013599606463685632,
+      "navier_stokes": 0.0015537822619080544,
+      "evaluation": 700,
+      "reynolds": 171.80406188964844
+    },
+    {
+      "total": 0.0043027629144489765,
+      "trajectory": 0.00012104785128030926,
+      "velocity": 7.206203736132011e-05,
+      "compatibility": 0.0011784444795921445,
+      "navier_stokes": 0.0013373439433053136,
+      "evaluation": 725,
+      "reynolds": 173.50827026367188
+    },
+    {
+      "total": 0.0038428297266364098,
+      "trajectory": 0.00010670043411664665,
+      "velocity": 6.8095134338364e-05,
+      "compatibility": 0.0010516350157558918,
+      "navier_stokes": 0.0011794293532148004,
+      "evaluation": 750,
+      "reynolds": 174.53887939453125
+    },
+    {
+      "total": 0.003363376948982477,
+      "trajectory": 9.265832341043279e-05,
+      "velocity": 6.153110007289797e-05,
+      "compatibility": 0.0009246935951523483,
+      "navier_stokes": 0.001019851304590702,
+      "evaluation": 775,
+      "reynolds": 175.83743286132812
+    },
+    {
+      "total": 0.003006058046594262,
+      "trajectory": 8.273108687717468e-05,
+      "velocity": 5.750458876718767e-05,
+      "compatibility": 0.0008319660555571318,
+      "navier_stokes": 0.0008867445285432041,
+      "evaluation": 800,
+      "reynolds": 176.8057403564453
+    },
+    {
+      "total": 0.0027024252340197563,
+      "trajectory": 7.30778556317091e-05,
+      "velocity": 5.3951935115037486e-05,
+      "compatibility": 0.0007533985190093517,
+      "navier_stokes": 0.0007866327650845051,
+      "evaluation": 825,
+      "reynolds": 177.9631805419922
+    }
+  ],
+  "validation": {
+    "x_relative_l2": 0.005294364411383867,
+    "x_rmse": 0.0030276868492364883,
+    "x_mae": 0.0021778088994324207,
+    "x_pearson": 0.9999601814004672,
+    "y_relative_l2": 0.018808240070939064,
+    "y_rmse": 0.008823728188872337,
+    "y_mae": 0.005857325159013271,
+    "y_pearson": 0.9992315837894676,
+    "u_relative_l2": 71693950.89149475,
+    "u_rmse": 0.011202179826796055,
+    "u_mae": 0.0058321296237409115,
+    "u_pearson": null,
+    "v_relative_l2": 0.01294794399291277,
+    "v_rmse": 0.009322519414126873,
+    "v_mae": 0.005253203213214874,
+    "v_pearson": NaN,
+    "wrong_direction_fraction": 0.0
+  }
+}

@@ -44,17 +44,11 @@ namespace Gsplat
         static readonly int k_relightScreen = Shader.PropertyToID("_GsplatRelightScreen");
         static readonly int k_relightParams = Shader.PropertyToID("_GsplatRelightParams");
         static readonly int k_trajectoryFlowEnabled = Shader.PropertyToID("_TrajectoryFlowEnabled");
-        static readonly int k_trajectoryFlowField = Shader.PropertyToID("_TrajectoryFlowField");
         static readonly int k_trajectoryFlowPass = Shader.PropertyToID("_TrajectoryFlowPass");
-        static readonly int k_trajectoryFlowSinglePass = Shader.PropertyToID("_TrajectoryFlowSinglePass");
-        static readonly int k_trajectoryFlowCameraInteracting = Shader.PropertyToID("_TrajectoryFlowCameraInteracting");
-        static readonly int k_trajectoryFlowDebugMask = Shader.PropertyToID("_TrajectoryFlowDebugMask");
-        static readonly int k_trajectoryFlowTime = Shader.PropertyToID("_TrajectoryFlowTime");
-        static readonly int k_trajectoryFlowParams = Shader.PropertyToID("_TrajectoryFlowParams");
-        static readonly int k_trajectoryFlowWaterfallCenter = Shader.PropertyToID("_TrajectoryFlowWaterfallCenter");
-        static readonly int k_trajectoryFlowWaterfallExtents = Shader.PropertyToID("_TrajectoryFlowWaterfallExtents");
-        static readonly int k_trajectoryFlowRiverCenter = Shader.PropertyToID("_TrajectoryFlowRiverCenter");
-        static readonly int k_trajectoryFlowRiverExtents = Shader.PropertyToID("_TrajectoryFlowRiverExtents");
+        static readonly int k_trajectoryFlowState = Shader.PropertyToID("_TrajectoryFlowState");
+        static readonly int k_trajectoryFlowStateEnabled = Shader.PropertyToID("_TrajectoryFlowStateEnabled");
+        static readonly int k_trajectoryFlowMap = Shader.PropertyToID("_TrajectoryFlowMap");
+        static readonly int k_deltaTime = Shader.PropertyToID("_DeltaTime");
         static readonly int k_volumeEnabled = Shader.PropertyToID("_GsplatVolumeEnabled");
         static readonly int k_volumeDensity = Shader.PropertyToID("_GsplatVolumeDensity");
         static readonly int k_volumeBoundsMin = Shader.PropertyToID("_GsplatVolumeBoundsMin");
@@ -103,6 +97,12 @@ namespace Gsplat
         GraphicsBuffer m_dummySkinWeightBuffer;
         GraphicsBuffer m_dummySkinReferenceRowBuffer;
         GraphicsBuffer m_dummySkinBoneRowBuffer;
+        GraphicsBuffer m_trajectoryFlowStateBuffer;
+        GraphicsBuffer m_dummyTrajectoryFlowStateBuffer;
+        ComputeShader m_trajectoryFlowStateCompute;
+        int m_trajectoryFlowInitKernel = -1;
+        int m_trajectoryFlowStepKernel = -1;
+        int m_lastTrajectoryFlowFrame = -1;
 
         uint m_framesBeforeRecomputeSort = 0;
         uint m_sortsBeforeRecomputeCutouts = 0;
@@ -338,6 +338,87 @@ namespace Gsplat
             GsplatResourceManager.Release(m_gsplatAsset);
             GsplatResource = null;
             m_gsplatAsset = null;
+            ResetTrajectoryFlowState();
+        }
+
+        void ResetTrajectoryFlowState()
+        {
+            m_trajectoryFlowStateBuffer?.Dispose();
+            m_trajectoryFlowStateBuffer = null;
+            m_lastTrajectoryFlowFrame = -1;
+        }
+
+        void EnsureDummyTrajectoryFlowState()
+        {
+            if (m_dummyTrajectoryFlowStateBuffer != null)
+                return;
+            m_dummyTrajectoryFlowStateBuffer = new GraphicsBuffer(
+                GraphicsBuffer.Target.Structured, 1, sizeof(float) * 4)
+            {
+                name = "Gsplat.DisabledTrajectoryFlowState"
+            };
+            m_dummyTrajectoryFlowStateBuffer.SetData(new[] { Vector4.zero });
+        }
+
+        bool UpdateTrajectoryFlowState(GsplatTrajectoryFlow flow)
+        {
+            if (!flow || !flow.isActiveAndEnabled
+                || GsplatResource is not GsplatResourceSpark spark
+                || spark.UsesVertexTextures || spark.UploadedCount != SplatCount
+                || flow.AppearanceMapBuffer == null
+                || flow.AppearanceMapCount != (int)SplatCount)
+                return false;
+
+            m_trajectoryFlowStateCompute ??=
+                Resources.Load<ComputeShader>("JstTrajectoryFlowState");
+            if (!m_trajectoryFlowStateCompute)
+            {
+                Debug.LogError("Missing Resources/JstTrajectoryFlowState.compute");
+                return false;
+            }
+
+            if (m_trajectoryFlowStateBuffer == null
+                || m_trajectoryFlowStateBuffer.count != (int)SplatCount)
+            {
+                ResetTrajectoryFlowState();
+                m_trajectoryFlowStateBuffer = new GraphicsBuffer(
+                    GraphicsBuffer.Target.Structured, (int)SplatCount,
+                    sizeof(float) * 4)
+                {
+                    name = "JST Persistent TrajectoryFlowNet State"
+                };
+                m_trajectoryFlowInitKernel =
+                    m_trajectoryFlowStateCompute.FindKernel("InitState");
+                m_trajectoryFlowStepKernel =
+                    m_trajectoryFlowStateCompute.FindKernel("StepState");
+                SetTrajectoryFlowComputeParameters();
+                m_trajectoryFlowStateCompute.SetBuffer(m_trajectoryFlowInitKernel,
+                    k_trajectoryFlowState, m_trajectoryFlowStateBuffer);
+                m_trajectoryFlowStateCompute.SetBuffer(m_trajectoryFlowInitKernel,
+                    k_trajectoryFlowMap, flow.AppearanceMapBuffer);
+                m_trajectoryFlowStateCompute.Dispatch(m_trajectoryFlowInitKernel,
+                    Mathf.CeilToInt(SplatCount / 256f), 1, 1);
+            }
+
+            if (m_lastTrajectoryFlowFrame != Time.frameCount)
+            {
+                SetTrajectoryFlowComputeParameters();
+                m_trajectoryFlowStateCompute.SetFloat(k_deltaTime,
+                    Mathf.Min(Time.deltaTime, 0.05f));
+                m_trajectoryFlowStateCompute.SetBuffer(m_trajectoryFlowStepKernel,
+                    k_trajectoryFlowState, m_trajectoryFlowStateBuffer);
+                m_trajectoryFlowStateCompute.SetBuffer(m_trajectoryFlowStepKernel,
+                    k_trajectoryFlowMap, flow.AppearanceMapBuffer);
+                m_trajectoryFlowStateCompute.Dispatch(m_trajectoryFlowStepKernel,
+                    Mathf.CeilToInt(SplatCount / 256f), 1, 1);
+                m_lastTrajectoryFlowFrame = Time.frameCount;
+            }
+            return true;
+        }
+
+        void SetTrajectoryFlowComputeParameters()
+        {
+            m_trajectoryFlowStateCompute.SetInt(k_splatCount, (int)SplatCount);
         }
 
         /// <summary>
@@ -470,6 +551,9 @@ namespace Gsplat
             m_dummySkinReferenceRowBuffer = null;
             m_dummySkinBoneRowBuffer?.Dispose();
             m_dummySkinBoneRowBuffer = null;
+            ResetTrajectoryFlowState();
+            m_dummyTrajectoryFlowStateBuffer?.Dispose();
+            m_dummyTrajectoryFlowStateBuffer = null;
         }
 
         public void ForceRefresh()
@@ -568,28 +652,16 @@ namespace Gsplat
             m_propertyBlock.SetInteger(k_antialiased, m_gsplatAsset.Antialiased ? 1 : 0);
             m_propertyBlock.SetMatrix(k_matrixM, transform.localToWorldMatrix);
             bool flowEnabled = trajectoryFlow && trajectoryFlow.isActiveAndEnabled;
+            bool persistentFlowEnabled = flowEnabled
+                && UpdateTrajectoryFlowState(trajectoryFlow);
+            EnsureDummyTrajectoryFlowState();
             m_propertyBlock.SetInteger(k_trajectoryFlowEnabled, flowEnabled ? 1 : 0);
+            m_propertyBlock.SetInteger(k_trajectoryFlowStateEnabled,
+                persistentFlowEnabled ? 1 : 0);
+            m_propertyBlock.SetBuffer(k_trajectoryFlowState,
+                persistentFlowEnabled ? m_trajectoryFlowStateBuffer
+                    : m_dummyTrajectoryFlowStateBuffer);
             m_propertyBlock.SetInteger(k_trajectoryFlowPass, 0);
-            m_propertyBlock.SetInteger(k_trajectoryFlowSinglePass, 1);
-            m_propertyBlock.SetInteger(k_trajectoryFlowCameraInteracting,
-                flowEnabled && trajectoryFlow.CameraInteracting ? 1 : 0);
-            m_propertyBlock.SetInteger(k_trajectoryFlowDebugMask,
-                flowEnabled && trajectoryFlow.DebugMask ? 1 : 0);
-            m_propertyBlock.SetTexture(k_trajectoryFlowField,
-                flowEnabled && trajectoryFlow.FieldTexture
-                    ? trajectoryFlow.FieldTexture
-                    : Texture2D.blackTexture);
-            m_propertyBlock.SetFloat(k_trajectoryFlowTime, Time.time);
-            m_propertyBlock.SetVector(k_trajectoryFlowParams,
-                flowEnabled ? trajectoryFlow.AnimationParameters : Vector4.zero);
-            m_propertyBlock.SetVector(k_trajectoryFlowWaterfallCenter,
-                flowEnabled ? trajectoryFlow.WaterfallCenterData : Vector4.zero);
-            m_propertyBlock.SetVector(k_trajectoryFlowWaterfallExtents,
-                flowEnabled ? trajectoryFlow.WaterfallExtentsData : Vector4.zero);
-            m_propertyBlock.SetVector(k_trajectoryFlowRiverCenter,
-                flowEnabled ? trajectoryFlow.RiverCenterData : Vector4.zero);
-            m_propertyBlock.SetVector(k_trajectoryFlowRiverExtents,
-                flowEnabled ? trajectoryFlow.RiverExtentsData : Vector4.zero);
             if (rig && rig.IsActivelyAnimating)
             {
                 m_propertyBlock.SetInteger(k_skinningEnabled, 1);

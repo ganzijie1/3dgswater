@@ -183,10 +183,6 @@ Shader "Gsplat/Standard"
                 color.rgb += EvalSH(sh, dir, _SHDegree);
                 #endif
 
-                // Apply TrajectoryFlowNet transport to the final shaded colour so
-                // spherical-harmonic lighting cannot overwrite the water motion.
-                color.rgb = TfnAdvectSurface(modelCenter, color.rgb);
-
                 ClipCorner(corner, color.w);
 
                 o.vertex = center.proj + float4(corner.offset.x, _ProjectionParams.x * corner.offset.y, 0, 0);

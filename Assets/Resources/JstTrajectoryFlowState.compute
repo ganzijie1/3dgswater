@@ -1,0 +1,48 @@
+#pragma kernel InitState
+#pragma kernel StepState
+
+#define GROUP_SIZE 256
+
+uint _SplatCount;
+float _DeltaTime;
+StructuredBuffer<uint4> _TrajectoryFlowMap;
+RWStructuredBuffer<float4> _TrajectoryFlowState;
+
+[numthreads(GROUP_SIZE, 1, 1)]
+void InitState(uint3 dispatchId : SV_DispatchThreadID)
+{
+    uint id = dispatchId.x;
+    if (id >= _SplatCount)
+        return;
+    uint4 map = _TrajectoryFlowMap[id];
+    _TrajectoryFlowState[id] = float4(
+        float(id), float(map.x), 0.0, float(map.y));
+}
+
+[numthreads(GROUP_SIZE, 1, 1)]
+void StepState(uint3 dispatchId : SV_DispatchThreadID)
+{
+    uint id = dispatchId.x;
+    if (id >= _SplatCount)
+        return;
+
+    float4 state = _TrajectoryFlowState[id];
+    uint owner = (uint)round(state.w);
+    if (owner == 0u)
+        return;
+    float dt = min(max(_DeltaTime, 0.0), 0.05);
+    uint current = (uint)round(state.x);
+    uint next = (uint)round(state.y);
+    uint4 map = _TrajectoryFlowMap[current];
+    float learnedSpeed = asfloat(map.z);
+    float stepsPerSecond = owner == 1u ? 11.0 : 6.0;
+    float blend = state.z + dt * stepsPerSecond * learnedSpeed;
+    if (blend >= 1.0)
+    {
+        current = next;
+        next = _TrajectoryFlowMap[current].x;
+        blend -= 1.0;
+    }
+    _TrajectoryFlowState[id] = float4(
+        float(current), float(next), blend, float(owner));
+}

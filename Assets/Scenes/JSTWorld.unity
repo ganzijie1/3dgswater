@@ -343,7 +343,6 @@ MonoBehaviour:
   m_EditorClassIdentifier: Gsplat::Gsplat.GsplatTrajectoryFlow
   LoopSpeed: 0.36
   Displacement: 0.42
-  RandomPhase: 0.02
   FlowGain: 0.65
   DebugMask: 0
   WaterfallCenter: {x: -4.55, y: 3.5, z: 7.65}

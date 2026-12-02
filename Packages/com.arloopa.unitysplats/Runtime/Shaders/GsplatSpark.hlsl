@@ -104,7 +104,21 @@ bool InitSplatData(SplatSource source, float4x4 modelView, bool antialiased,
     SplatCovariance cov;
     TfnUnscentedTransform(source.id, color.rgb, scale, quat, modelCenter, cov);
     color.a *= TfnOpacity(source.id, originalCenter, color.rgb, color.a);
-    color.rgb = TfnAdvectAppearance(originalCenter, color.rgb, source.id);
+    float4 appearanceState = TfnAppearanceState(source.id);
+    if (_TrajectoryFlowEnabled != 0 && appearanceState.w >= 0.5)
+    {
+        float4 firstColor;
+        float3 unusedCenter;
+        float3 unusedScale;
+        float4 unusedQuat;
+        UnpackSplat(LoadPackedSplat((uint)round(appearanceState.x)),
+            firstColor, unusedCenter, unusedScale, unusedQuat);
+        float4 secondColor;
+        UnpackSplat(LoadPackedSplat((uint)round(appearanceState.y)),
+            secondColor, unusedCenter, unusedScale, unusedQuat);
+        color.rgb = lerp(firstColor.rgb, secondColor.rgb,
+            saturate(appearanceState.z));
+    }
     modelNormal = GsplatThinAxisNormal(quat, scale);
     GsplatApplySkinningSurface(source.id, modelCenter, cov, modelNormal);
     if (!InitCenter(modelView, modelCenter, center))
