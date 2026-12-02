@@ -1,0 +1,46 @@
+{
+  "format": "TFLOWV1",
+  "source": "TrajectoryFlowNet official lid-driven cavity checkpoints",
+  "device": "cuda",
+  "shape": [
+    72,
+    64,
+    64,
+    4
+  ],
+  "channels": [
+    "flow_u",
+    "flow_v",
+    "trajectory_u",
+    "trajectory_v"
+  ],
+  "time_range": [
+    0.05000000074505806,
+    7.765200138092041
+  ],
+  "channel_ranges": {
+    "flow_u": [
+      -0.24405938386917114,
+      0.98537677526474
+    ],
+    "flow_v": [
+      -0.5308338403701782,
+      0.2960507273674011
+    ],
+    "trajectory_u": [
+      -0.3474724292755127,
+      1.1358284950256348
+    ],
+    "trajectory_v": [
+      -0.554652214050293,
+      0.42801856994628906
+    ]
+  },
+  "provenance": {
+    "Case1_net2_816.pth": "809e72ef77732b28b08d948ac7b1e1edca0c07b4fcd570372f7f4c0432fa20de",
+    "Case1_net1_816.pth": "26d61ea76a6e96ba027893146128778bf5cd67735d39121643597b4e88eeefe0",
+    "Case1B2.npy": "d4d67427e98e0ae7fb9f9e89da7352bb805b1b77b35e8fa0238ff8d2ee43e900",
+    "Case1B1.npy": "e932629d87b0358dc72edaaa423971c2ea4be7f3d4482ecd8b49084ed600600b"
+  },
+  "asset_sha256": "3d800f589f6a61a93362fa840b098697bf4e0b43365dcdcedd85c983988867b0"
+}
