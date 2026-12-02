@@ -1,4 +1,5 @@
 using System.IO;
+using Gsplat;
 using UnityEditor;
 using UnityEngine;
 
@@ -7,8 +8,7 @@ public static class JstFlowAcceptanceRunner
 {
     const string RequestPath = "Temp/JstFlowAcceptance.request";
     static double startedAt;
-    static Transform player;
-    static Quaternion initialRotation;
+    static GsplatTrajectoryFlow flow;
     static int stage;
     static bool enterRequested;
 
@@ -50,12 +50,12 @@ public static class JstFlowAcceptanceRunner
         if (change != PlayModeStateChange.EnteredPlayMode)
             return;
         startedAt = EditorApplication.timeSinceStartup;
-        player = GameObject.Find("Player Camera")?.transform;
-        initialRotation = player ? player.rotation : Quaternion.identity;
+        flow = Object.FindAnyObjectByType<GsplatTrajectoryFlow>();
+        if (flow) flow.enabled = false;
         stage = 0;
         Directory.CreateDirectory("Logs/JstFlowAcceptance");
         EditorApplication.update += Observe;
-        Debug.Log("JST_FLOW_ACCEPTANCE_BEGIN duration=35s geometry=fixed opacity=fixed");
+        Debug.Log("JST_FLOW_ACCEPTANCE_BEGIN duration=36s camera=fixed geometry=fixed opacity=fixed");
     }
 
     static void Observe()
@@ -66,28 +66,33 @@ public static class JstFlowAcceptanceRunner
             return;
         }
         double elapsed = EditorApplication.timeSinceStartup - startedAt;
-        if (stage == 0 && elapsed >= 5.0)
+        if (stage == 0 && elapsed >= 2.0)
         {
-            Capture("05s-static.png");
+            Capture("02s-flow-disabled.png");
+            if (flow) flow.enabled = true;
             stage++;
         }
-        else if (stage == 1 && elapsed >= 12.0)
+        else if (stage == 1 && elapsed >= 8.0)
         {
-            if (player) player.rotation = initialRotation * Quaternion.Euler(0f, 18f, 0f);
-            Capture("12s-camera-right.png");
+            Capture("08s-flow-enabled.png");
             stage++;
         }
-        else if (stage == 2 && elapsed >= 22.0)
+        else if (stage == 2 && elapsed >= 20.0)
         {
-            if (player) player.rotation = initialRotation * Quaternion.Euler(0f, -18f, 0f);
-            Capture("22s-camera-left.png");
+            Capture("20s-flow-enabled.png");
             stage++;
         }
         else if (stage == 3 && elapsed >= 35.0)
         {
-            if (player) player.rotation = initialRotation;
-            Capture("35s-restored.png");
-            Debug.Log("JST_FLOW_ACCEPTANCE_35S_COMPLETE");
+            Capture("35s-flow-enabled.png");
+            if (flow) flow.enabled = false;
+            stage++;
+        }
+        else if (stage == 4 && elapsed >= 36.0)
+        {
+            Capture("36s-flow-disabled.png");
+            if (flow) flow.enabled = true;
+            Debug.Log("JST_FLOW_ACCEPTANCE_36S_COMPLETE camera remained fixed");
             EditorApplication.update -= Observe;
             stage++;
         }

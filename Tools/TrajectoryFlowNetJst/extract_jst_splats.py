@@ -26,6 +26,10 @@ WATERFALL_CENTER = np.array([-4.55, 3.5, 7.65], dtype=np.float32)
 WATERFALL_EXTENTS = np.array([2.35, 4.4, 1.6], dtype=np.float32)
 RIVER_CENTER = np.array([0.0, -0.15, 6.15], dtype=np.float32)
 RIVER_EXTENTS = np.array([5.6, 0.75, 8.4], dtype=np.float32)
+RIVER_SURFACE_Y = -0.205
+RIVER_SURFACE_HALF_THICKNESS = 0.115
+WATERFALL_MAX_SUPPORT = 0.30
+RIVER_MAX_SUPPORT = 0.105
 
 
 def sha256(path: Path) -> str:
@@ -50,7 +54,9 @@ def decode_fixed24(values: np.ndarray) -> np.ndarray:
     return np.where((packed & 0x800000) != 0, packed | ~0xFFFFFF, packed)
 
 
-def read_spz(path: Path) -> tuple[np.ndarray, np.ndarray, np.ndarray, dict]:
+def read_spz(
+    path: Path,
+) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray, dict]:
     with path.open("rb") as handle:
         header = handle.read(HEADER_SIZE)
         magic, version, count = struct.unpack_from("<III", header, 0)
@@ -92,6 +98,8 @@ def read_spz(path: Path) -> tuple[np.ndarray, np.ndarray, np.ndarray, dict]:
     dc = (raw_color.astype(np.float32) / 255.0 - 0.5) / COLOR_SCALE
     rgb = np.clip(dc * SH_C0 + 0.5, 0.0, 1.0)
     alpha = np.frombuffer(streams[1], dtype=np.uint8).astype(np.float32) / 255.0
+    raw_scale = np.frombuffer(streams[3], dtype=np.uint8).reshape(count, 3)
+    scales = np.exp(raw_scale.astype(np.float32) / 16.0 - 10.0)
     metadata = {
         "version": version,
         "count": count,
@@ -100,7 +108,7 @@ def read_spz(path: Path) -> tuple[np.ndarray, np.ndarray, np.ndarray, dict]:
         "source_coordinates": "RUB (implicit)",
         "unity_coordinates": "RUF",
     }
-    return xyz, rgb, alpha, metadata
+    return xyz, rgb, alpha, scales, metadata
 
 
 def water_colour_score(rgb: np.ndarray) -> np.ndarray:
@@ -121,17 +129,31 @@ def inside_box(points: np.ndarray, center: np.ndarray, extents: np.ndarray) -> n
     return np.all(np.abs(points - center) <= extents, axis=1)
 
 
+def support_inside_box(
+    points: np.ndarray,
+    support: np.ndarray,
+    center: np.ndarray,
+    extents: np.ndarray,
+) -> np.ndarray:
+    """Require each Gaussian's conservative 3-sigma support to stay in-domain."""
+    return np.all(np.abs(points - center) + support[:, None] <= extents, axis=1)
+
+
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--input", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
 
-    positions, colours, alpha, metadata = read_spz(args.input)
+    positions, colours, alpha, scales, metadata = read_spz(args.input)
+    support = 3.0 * np.max(scales, axis=1)
     water = water_colour_score(colours) >= 0.55
-    waterfall_volume = inside_box(positions, WATERFALL_CENTER, WATERFALL_EXTENTS)
-    river_volume = inside_box(positions, RIVER_CENTER, RIVER_EXTENTS)
-    river_top = RIVER_CENTER[1] + RIVER_EXTENTS[1] * 0.72
+    waterfall_volume = support_inside_box(
+        positions, support, WATERFALL_CENTER, WATERFALL_EXTENTS
+    )
+    river_volume = support_inside_box(positions, support, RIVER_CENTER, RIVER_EXTENTS)
+    river_min_y = RIVER_SURFACE_Y - RIVER_SURFACE_HALF_THICKNESS
+    river_max_y = RIVER_SURFACE_Y + RIVER_SURFACE_HALF_THICKNESS
 
     # Labels are exclusive by construction: 0 solid/unowned, 1 waterfall,
     # 2 impact foam, 3 river. The impact band owns the hand-off region.
@@ -145,9 +167,23 @@ def main() -> None:
         & (colours[:, 2] > 0.55)
         & (colours[:, 1] > 0.50)
     )
-    waterfall = waterfall_colour & waterfall_volume & (positions[:, 1] > river_top + 0.18)
-    impact = water & waterfall_volume & (positions[:, 1] > river_top) & ~waterfall
-    river = water & river_volume & (positions[:, 1] <= river_top) & ~impact
+    waterfall = (
+        waterfall_colour
+        & waterfall_volume
+        & (positions[:, 1] > river_max_y + 0.18)
+        & (support <= WATERFALL_MAX_SUPPORT)
+    )
+    # Impact foam remains fixed until it has its own non-overlapping mask.  It
+    # must never inherit the falling-sheet or river transport by proximity.
+    impact = np.zeros(len(positions), dtype=bool)
+    river = (
+        water
+        & river_volume
+        & (positions[:, 1] >= river_min_y)
+        & (positions[:, 1] <= river_max_y)
+        & (support <= RIVER_MAX_SUPPORT)
+        & ~waterfall
+    )
     labels[waterfall] = 1
     labels[impact] = 2
     labels[river] = 3
@@ -164,6 +200,8 @@ def main() -> None:
         positions=positions,
         colours=colours,
         alpha=alpha,
+        scales=scales,
+        support=support,
         labels=labels,
     )
     report = {
@@ -177,6 +215,14 @@ def main() -> None:
             "river": int(np.count_nonzero(labels == 3)),
         },
         "duplicate_ownership": duplicate_count,
+        "segmentation_contract": {
+            "support_sigma": 3.0,
+            "waterfall_max_support": WATERFALL_MAX_SUPPORT,
+            "river_max_support": RIVER_MAX_SUPPORT,
+            "river_surface_y": RIVER_SURFACE_Y,
+            "river_surface_half_thickness": RIVER_SURFACE_HALF_THICKNESS,
+            "impact_transport": "disabled_pending_separate_mask",
+        },
         "position_bounds": {
             "minimum": positions.min(axis=0).tolist(),
             "maximum": positions.max(axis=0).tolist(),
