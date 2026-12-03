@@ -15,9 +15,17 @@ void InitState(uint3 dispatchId : SV_DispatchThreadID)
     if (id >= _SplatCount)
         return;
     uint4 map = _TrajectoryFlowMap[id];
-    float appearanceWeight = map.w == 0u ? 1.0 : saturate(asfloat(map.w));
+    // Waterfall records always carry an explicit footprint-containment
+    // weight, including zero. River records keep the established zero
+    // sentinel so their byte-for-byte protected map remains unchanged.
+    float appearanceWeight = map.y == 1u
+        ? saturate(asfloat(map.w))
+        : (map.w == 0u ? 1.0 : saturate(asfloat(map.w)));
+    // A negative waterfall speed marks the physical outlet->inlet source/sink
+    // edge. Rendering holds it at the outlet instead of drawing a return path.
+    float initialBlend = (map.y == 1u && asfloat(map.z) < 0.0) ? -1.0 : 0.0;
     _TrajectoryFlowState[id] = float4(
-        float(id), float(map.x), 0.0, float(map.y) + 0.25 * appearanceWeight);
+        float(id), float(map.x), initialBlend, float(map.y) + 0.25 * appearanceWeight);
 }
 
 [numthreads(GROUP_SIZE, 1, 1)]
@@ -35,19 +43,23 @@ void StepState(uint3 dispatchId : SV_DispatchThreadID)
     uint current = (uint)round(state.x);
     uint next = (uint)round(state.y);
     uint4 map = _TrajectoryFlowMap[current];
-    float learnedSpeed = asfloat(map.z);
+    float learnedSpeed = abs(asfloat(map.z));
     // Waterfall map.z already stores edge traversals/second, normalized by
     // each edge's physical height.  The river retains its established rate.
     float stepsPerSecond = owner == 1u ? 1.0 : 6.0;
-    float blend = state.z + dt * stepsPerSecond * learnedSpeed;
+    bool recycling = state.z < 0.0;
+    float blend = recycling ? (-state.z - 1.0) : state.z;
+    blend += dt * stepsPerSecond * learnedSpeed;
     [loop]
     for (uint hop = 0u; hop < 16u && blend >= 1.0; ++hop)
     {
         current = next;
         next = _TrajectoryFlowMap[current].x;
         blend -= 1.0;
+        recycling = owner == 1u && asfloat(_TrajectoryFlowMap[current].z) < 0.0;
     }
     blend = min(blend, 0.999999);
+    float encodedBlend = recycling ? (-1.0 - blend) : blend;
     _TrajectoryFlowState[id] = float4(
-        float(current), float(next), blend, state.w);
+        float(current), float(next), encodedBlend, state.w);
 }

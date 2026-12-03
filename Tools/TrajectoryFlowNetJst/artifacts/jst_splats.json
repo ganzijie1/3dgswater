@@ -8,8 +8,8 @@
   "source_sha256": "007e865340e7070237253559f0db841844cf8986e825ad2def49d1ac0966cb7c",
   "output": "E:\\game\\dev-gzj\\JST-Unity-World\\Tools\\TrajectoryFlowNetJst\\artifacts\\jst_splats.npz",
   "label_counts": {
-    "solid_or_unowned": 912924,
-    "waterfall": 10247,
+    "solid_or_unowned": 902304,
+    "waterfall": 20867,
     "impact": 0,
     "river": 125405
   },
@@ -20,6 +20,13 @@
     "waterfall_interior_max_support": 0.8,
     "waterfall_interior_edge_margin": 0.003,
     "waterfall_segmentation": "source_panorama_semantic_mask_plus_visible_depth_layer",
+    "waterfall_transport_boundary": "three_sigma_angular_footprint_inside_source_semantic_mask",
+    "waterfall_transport_containment_ramp": [
+      1.0,
+      1.75
+    ],
+    "visible_depth_layer": "front_1.25_support_or_0.20_world_units_plus_masked_semantic_water_within_1.5",
+    "semantic_water_rescue_threshold": 0.15,
     "waterfall_mask": "E:\\game\\dev-gzj\\JST-Unity-World\\Assets\\JST\\JST2_WaterfallSheetMask.png",
     "impact_mask": "E:\\game\\dev-gzj\\JST-Unity-World\\Assets\\JST\\JST2_WaterfallImpactMask.png",
     "canonical_vertical_fov_degrees": 100.0,
@@ -27,7 +34,7 @@
     "river_max_support": 0.105,
     "river_surface_y": -0.205,
     "river_surface_half_thickness": 0.115,
-    "impact_transport": "semantic_subset_of_complete_open-outlet-waterfall"
+    "impact_transport": "semantic_subset_of_complete_open-outlet_waterfall"
   },
   "position_bounds": {
     "minimum": [

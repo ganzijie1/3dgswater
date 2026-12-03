@@ -1,10 +1,10 @@
-"""Export density-preserving JST water appearance transport for Unity.
+"""Export JST water transport while preserving the accepted river map.
 
-The exported map never moves, duplicates, recolours, or changes the opacity of
-any Gaussian.  For each strictly segmented water splat it stores one upstream
-water-splat id and a positive speed predicted by the trained TrajectoryFlowNet
-Net2 block.  Unity advances source-colour ownership over this graph while the
-original geometry remains fixed, so transport cannot expose the clear colour.
+River records remain byte-for-byte unchanged. Waterfall records form narrow
+gravity-aligned Lagrangian flow tubes over the segmented 3D Gaussian sheet.
+TrajectoryFlowNet predicts speed along each tube; Unity moves Gaussian centres
+instead of swapping colours. Outlet-to-inlet edges are source/sink reinjection
+and are never interpolated across the waterfall.
 """
 
 from __future__ import annotations
@@ -25,6 +25,7 @@ from train_jst_trajectoryflownet import TrajectoryFlowNet
 MAGIC = b"JSTFLOW2"
 WATERFALL = 1
 RIVER = 3
+WATERFALL_TARGET_SCREEN_SPEED = 60.0
 
 
 def sha256(path: Path) -> str:
@@ -159,17 +160,11 @@ def upstream_graph(
 
 def waterfall_vertical_graph(
     points: np.ndarray,
-    horizontal_bands: int = 64,
+    horizontal_bands: int = 256,
     minimum_screen_step: float = 2.0 / 1440.0,
     minimum_edge_step: float = 0.5 / 1440.0,
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
-    """Build narrow, full-height trajectories that are visibly downward.
-
-    The graph still transports appearance between fixed 3D Gaussian ids, but
-    its flow coordinate is the canonical projection of the falling sheet.
-    This follows the curved sheet surface instead of incorrectly treating
-    world z as a constant cross-flow coordinate.
-    """
+    """Build narrow full-height Lagrangian tubes with gravity-down edges."""
     screen = canonical_screen_positions(points)
     progress = -screen[:, 1]
     group = np.empty(len(points), dtype=np.int64)
@@ -179,8 +174,7 @@ def waterfall_vertical_graph(
         group[members] = group_id
 
     chosen = np.arange(len(points), dtype=np.int64)
-    inlet_source = np.zeros(len(points), dtype=bool)
-    inlet_ids: list[np.ndarray] = []
+    recycling = np.zeros(len(points), dtype=bool)
     for group_id in range(horizontal_bands):
         members = np.flatnonzero(group == group_id)
         ordered = members[np.argsort(progress[members], kind="stable")]
@@ -197,21 +191,14 @@ def waterfall_vertical_graph(
             stride += 1
         if stride >= len(ordered):
             continue
-        chosen[ordered[:-stride]] = ordered[stride:]
-        # Do not close the falling sheet by sending its pale impact texture
-        # back to the lip. Collect the physical inlet nodes; they form one
-        # continuous, long source ring made exclusively from top-sheet colour.
-        # The outlet is therefore open and can never create a horizontal reset
-        # band travelling down the waterfall.
-        inlet = ordered[-stride:]
-        inlet_ids.append(inlet)
-        inlet_source[inlet] = True
-    inlet = np.concatenate(inlet_ids)
-    inlet = inlet[np.lexsort((screen[inlet, 1], screen[inlet, 0]))]
-    if len(inlet) < 32:
-        raise RuntimeError("Waterfall inlet contains too few source splats")
-    chosen[inlet] = np.roll(inlet, -1)
-    return chosen, inlet_source, group, progress
+        # progress rises from impact pool to lip. Ordinary edges move from a
+        # higher node to a lower node under gravity.
+        chosen[ordered[stride:]] = ordered[:-stride]
+        # Lowest nodes are the physical outlet. Runtime treats their return to
+        # the occluded inlet as source/sink reinjection, never as interpolation.
+        chosen[ordered[:stride]] = ordered[-stride:]
+        recycling[ordered[:stride]] = True
+    return chosen, recycling, group, progress
 
 
 def main() -> None:
@@ -280,7 +267,7 @@ def main() -> None:
             # cycles; narrow projected bands preserve continuous gravity flow.
             (
                 local_upstream,
-                inlet_source,
+                recycling,
                 streamline,
                 graph_progress,
             ) = waterfall_vertical_graph(
@@ -290,7 +277,6 @@ def main() -> None:
             local_upstream, recycling, streamline = upstream_graph(
                 local_points, direction, 64
             )
-            inlet_source = recycling
             graph_progress = local_points @ direction
         records[global_ids, 0] = global_ids[local_upstream].astype(np.uint32)
         records[global_ids, 1] = owner
@@ -299,10 +285,24 @@ def main() -> None:
             # The image-derived distance field softly tapers semantic edges;
             # no hand-authored polygon or coordinate range is involved.
             boundary_weight = waterfall_confidence[global_ids]
-            encoded_weight = np.zeros(len(global_ids), dtype=np.uint32)
-            tapered = boundary_weight < 0.999
-            encoded_weight[tapered] = boundary_weight[tapered].view(np.uint32)
-            records[global_ids, 3] = encoded_weight
+            screen = canonical_screen_positions(local_points)
+            screen_delta = screen[local_upstream] - screen
+            downward_pixels = 1440.0 * screen_delta[:, 1]
+            lateral_pixels = np.abs(2560.0 * screen_delta[:, 0])
+            lateral_ratio = lateral_pixels / np.maximum(downward_pixels, 1e-6)
+            # The Eulerian waterfall velocity is gravity-down. Suppress the
+            # rare disconnected source edge instead of transporting cliff or
+            # lip appearance sideways. This is a direction constraint, not a
+            # hand-authored silhouette boundary.
+            direction_weight = np.clip(
+                (0.35 - lateral_ratio) / (0.35 - 0.15), 0.0, 1.0
+            ).astype(np.float32)
+            direction_weight[(downward_pixels <= 0.5) & ~recycling] = 0.0
+            boundary_weight *= direction_weight
+            # Every waterfall record stores an explicit IEEE-754 weight,
+            # including exact zero at an unsafe semantic edge. River records
+            # retain the legacy zero sentinel and are preserved byte-for-byte.
+            records[global_ids, 3] = boundary_weight.view(np.uint32)
 
         if owner == WATERFALL:
             uv, low, high = normalized(local_points[:, [0, 1]])
@@ -321,8 +321,8 @@ def main() -> None:
             physical_speed = float(np.mean(learned[members]))
             if owner == WATERFALL:
                 edge_height = 1440.0 * (
-                    graph_progress[local_upstream[members]]
-                    - graph_progress[members]
+                    graph_progress[members]
+                    - graph_progress[local_upstream[members]]
                 )
                 positive_height = edge_height[edge_height > 1e-5]
                 inlet_height = (
@@ -333,8 +333,11 @@ def main() -> None:
                 edge_height = np.where(
                     edge_height > 1e-5, edge_height, inlet_height
                 )
-                screen_speed = 36.0 * physical_speed
-                learned[members] = screen_speed / np.maximum(edge_height, 0.5)
+                screen_speed = WATERFALL_TARGET_SCREEN_SPEED * physical_speed
+                edge_rate = screen_speed / np.maximum(edge_height, 0.5)
+                learned[members] = np.where(
+                    recycling[members], -edge_rate, edge_rate
+                )
             else:
                 learned[members] = physical_speed
         records[global_ids, 2] = learned.view(np.uint32)
@@ -347,17 +350,18 @@ def main() -> None:
             raise RuntimeError(f"{name} graph is not a one-to-one colour permutation")
         progress = graph_progress
         moving = local_upstream != np.arange(len(local_points))
-        backward = moving & (progress[local_upstream] < progress - 1e-6) & ~inlet_source
+        if owner == WATERFALL:
+            backward = moving & (progress[local_upstream] > progress + 1e-6) & ~recycling
+        else:
+            backward = moving & (progress[local_upstream] < progress - 1e-6) & ~recycling
         if np.any(backward):
             raise RuntimeError(f"{name} graph contains backward or cyclic transport")
         graph_stats[name] = {
             "moving_edges": int(np.count_nonzero(moving)),
             "physical_boundary_recycling_edges": (
-                0 if owner == WATERFALL else int(np.count_nonzero(recycling))
+                int(np.count_nonzero(recycling))
             ),
-            "continuous_inlet_source_edges": (
-                int(np.count_nonzero(inlet_source)) if owner == WATERFALL else 0
-            ),
+            "continuous_inlet_source_edges": 0,
             "backward_edges": 0,
             "unique_source_ids": int(len(np.unique(local_upstream))),
         }
@@ -382,8 +386,11 @@ def main() -> None:
         },
         "cross_owner_edges": 0,
         "graph": graph_stats,
-        "geometry_displacement": 0.0,
+        "geometry_displacement": "trajectory_integrated_translation",
         "opacity_change": 0.0,
+        "waterfall_target_screen_speed": WATERFALL_TARGET_SCREEN_SPEED,
+        "waterfall_transport": "gravity_lagrangian_advection_on_segmented_3d_gaussian_surface",
+        "waterfall_direction": "gravity_down_only",
         "bounds": bounds,
     }
     args.output.with_name(f"{args.output.stem}_manifest.json").write_text(

@@ -108,9 +108,28 @@ bool InitSplatData(SplatSource source, float4x4 modelView, bool antialiased,
     color.a *= TfnOpacity(source.id, originalCenter, color.rgb, color.a);
     float4 appearanceState = TfnAppearanceState(source.id);
     flowOwner = appearanceState.w;
-    if (_TrajectoryFlowEnabled != 0 && appearanceState.w >= 0.5)
+    uint flowOwnerId = (uint)round(appearanceState.w);
+    float flowWeight = saturate(frac(appearanceState.w) * 4.0);
+    if (_TrajectoryFlowEnabled != 0 && flowOwnerId == 1u && flowWeight > 0.0)
     {
-        float appearanceWeight = saturate(frac(appearanceState.w) * 4.0);
+        float4 unusedColor;
+        float3 currentCenter;
+        float3 nextCenter;
+        float3 unusedScale;
+        float4 unusedQuat;
+        UnpackSplat(LoadPackedSplat((uint)round(appearanceState.x)),
+            unusedColor, currentCenter, unusedScale, unusedQuat);
+        UnpackSplat(LoadPackedSplat((uint)round(appearanceState.y)),
+            unusedColor, nextCenter, unusedScale, unusedQuat);
+        // Negative z is an outlet->inlet source/sink edge. Hold at the outlet;
+        // compute reinjects at the lip without a visible cross-scene reset.
+        float gravityBlend = appearanceState.z < 0.0
+            ? 0.0 : saturate(appearanceState.z);
+        float3 advectedCenter = lerp(currentCenter, nextCenter, gravityBlend);
+        modelCenter = lerp(originalCenter, advectedCenter, flowWeight);
+    }
+    else if (_TrajectoryFlowEnabled != 0 && flowOwnerId == 3u)
+    {
         float4 firstColor;
         float3 unusedCenter;
         float3 unusedScale;
@@ -122,7 +141,7 @@ bool InitSplatData(SplatSource source, float4x4 modelView, bool antialiased,
             secondColor, unusedCenter, unusedScale, unusedQuat);
         float3 transportedColor = lerp(firstColor.rgb, secondColor.rgb,
             saturate(appearanceState.z));
-        color.rgb = lerp(color.rgb, transportedColor, appearanceWeight);
+        color.rgb = lerp(color.rgb, transportedColor, flowWeight);
     }
     modelNormal = GsplatThinAxisNormal(quat, scale);
     GsplatApplySkinningSurface(source.id, modelCenter, cov, modelNormal);

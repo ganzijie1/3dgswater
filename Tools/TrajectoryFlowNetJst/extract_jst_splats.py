@@ -226,6 +226,7 @@ def visible_mask_owners(
     support: np.ndarray,
     alpha: np.ndarray,
     mask: np.ndarray,
+    appearance_score: np.ndarray,
 ) -> tuple[np.ndarray, np.ndarray]:
     """Map a semantic panorama mask to only its visible Gaussian depth layer."""
     height, width = mask.shape
@@ -240,17 +241,39 @@ def visible_mask_owners(
         empty, return_distances=False, return_indices=True
     )
     nearest = minimum_filter(nearest[tuple(indices)], size=7, mode="nearest")
-    visible = radius <= nearest[y, x] + np.maximum(2.0 * support, 0.45)
+    # A generous depth slab admitted cliff Gaussians behind the translucent
+    # sheet. Their brown colours were then advected as isolated droplets. Keep
+    # either the measured front layer or pixels with direct water-appearance
+    # evidence; hidden non-water geometry remains static.
+    depth_delta = radius - nearest[y, x]
+    front_layer = depth_delta <= np.maximum(1.25 * support, 0.20)
+    # A waterfall is a translucent volume, not a single opaque depth surface.
+    # The former 0.45 depth cap discarded most of the lower falling sheet. The
+    # measured sheet has a 1.5-unit semantic-water depth envelope; retain those
+    # layers while rejecting distant sky/terrain that projects into the mask.
+    semantic_water = (appearance_score >= 0.15) & (depth_delta <= 1.5)
+    visible = front_layer | semantic_water
     owner = (
         (mask[y, x] > 0)
         & visible
         & (alpha > 0.01)
         & (support <= WATERFALL_INTERIOR_MAX_SUPPORT)
     )
-    # Distance to the measured semantic boundary drives edge tapering. There
-    # is no hand-authored polygon or coordinate range in this ownership test.
+    # A centre-only mask test is insufficient for Gaussian splats: a centre
+    # can be inside the measured waterfall while its visible 3-sigma support
+    # crosses onto cliff or sky.  Compare the source-mask distance field with
+    # each splat's conservative angular footprint.  Boundary splats remain in
+    # the owner set (and therefore keep the original sheet fully covered), but
+    # receive zero transported appearance until their complete footprint is
+    # inside the measured semantic silhouette.
     edge_distance = cv2.distanceTransform(mask.astype(np.uint8), cv2.DIST_L2, 5)
-    confidence = np.clip(edge_distance[y, x] / 12.0, 0.08, 1.0).astype(np.float32)
+    angular_support = np.arctan2(support, np.maximum(radius, 1e-6))
+    footprint_pixels = np.maximum(
+        angular_support * width / (2.0 * np.pi),
+        angular_support * height / np.pi,
+    )
+    containment = edge_distance[y, x] / np.maximum(footprint_pixels, 1e-6)
+    confidence = smoothstep(1.0, 1.75, containment).astype(np.float32)
     return owner, confidence
 
 
@@ -264,15 +287,18 @@ def main() -> None:
 
     positions, colours, alpha, scales, metadata = read_spz(args.input)
     support = 3.0 * np.max(scales, axis=1)
-    water = water_colour_score(colours) >= 0.55
+    water_score = water_colour_score(colours)
+    water = water_score >= 0.55
     waterfall_mask = cv2.imread(str(args.waterfall_mask), cv2.IMREAD_GRAYSCALE)
     impact_mask = cv2.imread(str(args.impact_mask), cv2.IMREAD_GRAYSCALE)
     if waterfall_mask is None or impact_mask is None:
         raise FileNotFoundError("Waterfall semantic masks must exist before extraction")
     waterfall, waterfall_confidence = visible_mask_owners(
-        positions, support, alpha, waterfall_mask
+        positions, support, alpha, waterfall_mask, water_score
     )
-    impact, _ = visible_mask_owners(positions, support, alpha, impact_mask)
+    impact, _ = visible_mask_owners(
+        positions, support, alpha, impact_mask, water_score
+    )
     river_volume = support_inside_box(positions, support, RIVER_CENTER, RIVER_EXTENTS)
     river_min_y = RIVER_SURFACE_Y - RIVER_SURFACE_HALF_THICKNESS
     river_max_y = RIVER_SURFACE_Y + RIVER_SURFACE_HALF_THICKNESS
@@ -338,6 +364,10 @@ def main() -> None:
             "waterfall_interior_max_support": WATERFALL_INTERIOR_MAX_SUPPORT,
             "waterfall_interior_edge_margin": WATERFALL_INTERIOR_EDGE_MARGIN,
             "waterfall_segmentation": "source_panorama_semantic_mask_plus_visible_depth_layer",
+            "waterfall_transport_boundary": "three_sigma_angular_footprint_inside_source_semantic_mask",
+            "waterfall_transport_containment_ramp": [1.0, 1.75],
+            "visible_depth_layer": "front_1.25_support_or_0.20_world_units_plus_masked_semantic_water_within_1.5",
+            "semantic_water_rescue_threshold": 0.15,
             "waterfall_mask": str(args.waterfall_mask.resolve()),
             "impact_mask": str(args.impact_mask.resolve()),
             "canonical_vertical_fov_degrees": CANONICAL_VERTICAL_FOV_DEGREES,
