@@ -4,17 +4,13 @@
 
 The static environment and water appearance remain inside the original JST-2 SPZ v4 asset. There is no added river mesh, waterfall sheet, image plane, or transparent overlay.
 
-- TrajectoryFlowNet deforms selected Gaussian centers and their covariance directly in the existing renderer, so water keeps the source depth sorting, opacity, color, and occlusion.
-- A strict cyan/foam classifier is intersected with measured JST-local volumes: a thin river slab around `(0,-0.15,6.15)` and a narrow waterfall column around `(-4.55,3.5,7.65)`. Both tests must pass; rocks, banks, bridge, vegetation, sky, distant terrain, and water-colored pixels outside those 3D regions remain unchanged.
-- The river follows a predominantly downstream trajectory; the waterfall follows a predominantly downward trajectory.
-- In overlapping impact-pool cells, the waterfall mask has priority and remains gravity-downward until it fades, then hands off to the horizontal river field. Neural lateral turbulence is capped to three percent of the downward component.
-- The deformation is single-pass, one-way TrajectoryFlowNet advection. Water Gaussians are spatially staggered when recycled; there is no sine-wave reverse stroke and no competing transparent copy.
-- Gaussian centers stay source-anchored during camera interaction because sorting uses source positions. At rest, TrajectoryFlowNet center advection is tightly bounded and source covariance is preserved; this prevents both screen-space sliding and needle-like line artifacts.
-- The selected Gaussians carry their original source colors along the bounded trajectory, while a low-amplitude travelling luminance/foam phase moves in the same learned direction. Geometry and water texture therefore advance together instead of looking like particles beneath a fixed image.
-- The official TrajectoryFlowNet Net2 checkpoint supplies streamfunction-derived instantaneous velocity.
-- The official TrajectoryFlowNet Net1 checkpoint supplies long-range trajectory velocity.
-- Unity uploads both neural fields as a 64x64 RGBA-half texture and samples it in the Gaussian shader every rendered frame.
-
-The included TrajectoryFlowNet author checkpoint is a verified lid-driven-cavity model, not a JST waterfall-trained model. The connection is therefore identified as official-model inference with a JST domain-adaptation layer. The exported field and provenance metadata are stored under `Assets/Resources/TrajectoryFlowNet`; they are not relabeled as native waterfall training data.
+- `segment_jst_waterfall.py` derives the irregular waterfall silhouette from the source panorama using a vertically coherent water seed and image-boundary segmentation. No hand-authored polygon, rectangle, or guessed boundary coordinates are used.
+- The panorama mask is projected onto the SPZ and filtered to the visible depth layer. Hidden sky, cliff, and background splats on the same camera ray remain unowned.
+- River ownership remains the previously accepted 125,405-record graph byte-for-byte. Waterfall and river ownership never overlap.
+- The waterfall graph follows narrow full-height trajectories and uses TrajectoryFlowNet-predicted speed. Every non-inlet edge advances downward in the canonical view; lateral median drift is approximately zero.
+- The waterfall is an open-outlet transport graph. Its 357 continuous inlet-source edges use only top-sheet appearance. Bottom impact foam is never recycled to the lip, so no white reset band can travel down the sheet.
+- Gaussian positions, covariance, alpha, and source RGB remain unchanged. Only original source appearance is interpolated over the fixed graph, with an image-distance taper at the semantic edge.
+- There is no modulo phase, random/Gaussian phase, sine/cosine wave, diffusion, gas, particle overlay, duplicate transparent surface, or Make It Flow runtime path.
+- The exported graph and checkpoint provenance are stored under `Assets/Resources/TrajectoryFlowNet`.
 
 The former Make It Flow experiment is archived outside Unity's `Assets` and `Packages` trees under `ResearchArchive/MakeItFlow`. It is not compiled, loaded, or rendered by this scene.

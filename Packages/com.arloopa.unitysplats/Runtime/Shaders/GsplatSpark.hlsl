@@ -110,6 +110,7 @@ bool InitSplatData(SplatSource source, float4x4 modelView, bool antialiased,
     flowOwner = appearanceState.w;
     if (_TrajectoryFlowEnabled != 0 && appearanceState.w >= 0.5)
     {
+        float appearanceWeight = saturate(frac(appearanceState.w) * 4.0);
         float4 firstColor;
         float3 unusedCenter;
         float3 unusedScale;
@@ -119,8 +120,9 @@ bool InitSplatData(SplatSource source, float4x4 modelView, bool antialiased,
         float4 secondColor;
         UnpackSplat(LoadPackedSplat((uint)round(appearanceState.y)),
             secondColor, unusedCenter, unusedScale, unusedQuat);
-        color.rgb = lerp(firstColor.rgb, secondColor.rgb,
+        float3 transportedColor = lerp(firstColor.rgb, secondColor.rgb,
             saturate(appearanceState.z));
+        color.rgb = lerp(color.rgb, transportedColor, appearanceWeight);
     }
     modelNormal = GsplatThinAxisNormal(quat, scale);
     GsplatApplySkinningSurface(source.id, modelCenter, cov, modelNormal);

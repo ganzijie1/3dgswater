@@ -15,6 +15,8 @@ from pathlib import Path
 
 import numpy as np
 import zstandard
+import cv2
+from scipy.ndimage import distance_transform_edt, minimum_filter
 
 
 MAGIC = 0x5053474E
@@ -29,8 +31,8 @@ RIVER_EXTENTS = np.array([5.6, 0.75, 8.4], dtype=np.float32)
 RIVER_SURFACE_Y = -0.205
 RIVER_SURFACE_HALF_THICKNESS = 0.115
 WATERFALL_MAX_SUPPORT = 0.30
-WATERFALL_INTERIOR_MAX_SUPPORT = 0.60
-WATERFALL_INTERIOR_EDGE_MARGIN = 0.008
+WATERFALL_INTERIOR_MAX_SUPPORT = 0.80
+WATERFALL_INTERIOR_EDGE_MARGIN = 0.003
 RIVER_MAX_SUPPORT = 0.105
 CANONICAL_VERTICAL_FOV_DEGREES = 100.0
 CANONICAL_ASPECT = 2560.0 / 1440.0
@@ -207,58 +209,97 @@ def canonical_screen_positions(points: np.ndarray) -> np.ndarray:
     ).astype(np.float32)
 
 
+def panorama_positions(points: np.ndarray) -> np.ndarray:
+    """Project Unity RUF positions into the source equirectangular panorama."""
+    radius = np.maximum(np.linalg.norm(points, axis=1), 1e-6)
+    return np.stack(
+        [
+            (np.arctan2(points[:, 0], points[:, 2]) / (2.0 * np.pi) + 0.5) % 1.0,
+            0.5 - np.arcsin(np.clip(points[:, 1] / radius, -1.0, 1.0)) / np.pi,
+        ],
+        axis=1,
+    ).astype(np.float32)
+
+
+def visible_mask_owners(
+    points: np.ndarray,
+    support: np.ndarray,
+    alpha: np.ndarray,
+    mask: np.ndarray,
+) -> tuple[np.ndarray, np.ndarray]:
+    """Map a semantic panorama mask to only its visible Gaussian depth layer."""
+    height, width = mask.shape
+    uv = panorama_positions(points)
+    x = np.clip((uv[:, 0] * width).astype(np.int32), 0, width - 1)
+    y = np.clip((uv[:, 1] * height).astype(np.int32), 0, height - 1)
+    radius = np.linalg.norm(points, axis=1).astype(np.float32)
+    nearest = np.full((height, width), np.inf, np.float32)
+    np.minimum.at(nearest, (y, x), radius)
+    empty = ~np.isfinite(nearest)
+    indices = distance_transform_edt(
+        empty, return_distances=False, return_indices=True
+    )
+    nearest = minimum_filter(nearest[tuple(indices)], size=7, mode="nearest")
+    visible = radius <= nearest[y, x] + np.maximum(2.0 * support, 0.45)
+    owner = (
+        (mask[y, x] > 0)
+        & visible
+        & (alpha > 0.01)
+        & (support <= WATERFALL_INTERIOR_MAX_SUPPORT)
+    )
+    # Distance to the measured semantic boundary drives edge tapering. There
+    # is no hand-authored polygon or coordinate range in this ownership test.
+    edge_distance = cv2.distanceTransform(mask.astype(np.uint8), cv2.DIST_L2, 5)
+    confidence = np.clip(edge_distance[y, x] / 12.0, 0.08, 1.0).astype(np.float32)
+    return owner, confidence
+
+
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--input", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--waterfall-mask", type=Path, required=True)
+    parser.add_argument("--impact-mask", type=Path, required=True)
     args = parser.parse_args()
 
     positions, colours, alpha, scales, metadata = read_spz(args.input)
     support = 3.0 * np.max(scales, axis=1)
     water = water_colour_score(colours) >= 0.55
-    canonical_screen = canonical_screen_positions(positions)
-    waterfall_silhouette = inside_polygon(
-        canonical_screen, WATERFALL_SCREEN_CONTOUR
+    waterfall_mask = cv2.imread(str(args.waterfall_mask), cv2.IMREAD_GRAYSCALE)
+    impact_mask = cv2.imread(str(args.impact_mask), cv2.IMREAD_GRAYSCALE)
+    if waterfall_mask is None or impact_mask is None:
+        raise FileNotFoundError("Waterfall semantic masks must exist before extraction")
+    waterfall, waterfall_confidence = visible_mask_owners(
+        positions, support, alpha, waterfall_mask
     )
-    waterfall_edge_distance = polygon_edge_distance(
-        canonical_screen, WATERFALL_SCREEN_CONTOUR
-    )
+    impact, _ = visible_mask_owners(positions, support, alpha, impact_mask)
     river_volume = support_inside_box(positions, support, RIVER_CENTER, RIVER_EXTENTS)
     river_min_y = RIVER_SURFACE_Y - RIVER_SURFACE_HALF_THICKNESS
     river_max_y = RIVER_SURFACE_Y + RIVER_SURFACE_HALF_THICKNESS
 
     # Labels are exclusive by construction: 0 solid/unowned, 1 waterfall,
-    # 2 impact foam, 3 river. The impact band owns the hand-off region.
+    # 2 reserved impact foam, 3 river. The complete waterfall mask currently
+    # includes its impact subset so the lower sheet does not freeze.
     labels = np.zeros(len(positions), dtype=np.uint8)
     # Stored colour is not a reliable ownership cue for this sheet: its dark
     # vertical streaks and pale highlights are essential visible contributors.
     # Assign only Gaussian centres inside the measured waterfall silhouette.
     # This fixed owner set is camera-independent at runtime and needs no
     # screen-space fragment patch.
-    waterfall = (
-        waterfall_silhouette
-        & (positions[:, 2] > 0.0)
-        & (positions[:, 1] > river_max_y + 0.18)
-        & (alpha > 0.01)
-        & (
-            (support <= WATERFALL_MAX_SUPPORT)
-            | (
-                (waterfall_edge_distance >= WATERFALL_INTERIOR_EDGE_MARGIN)
-                & (support <= WATERFALL_INTERIOR_MAX_SUPPORT)
-            )
-        )
-    )
-    # Impact foam remains fixed until it has its own non-overlapping mask.  It
-    # must never inherit the falling-sheet or river transport by proximity.
-    impact = np.zeros(len(positions), dtype=bool)
+    # The impact mask is retained for auditing. Since it is a subset of the
+    # complete waterfall mask, it does not become a competing owner.
     river = (
         water
         & river_volume
         & (positions[:, 1] >= river_min_y)
         & (positions[:, 1] <= river_max_y)
         & (support <= RIVER_MAX_SUPPORT)
-        & ~waterfall
     )
+    # The accepted river owner set is protected. At the two-pixel waterfall
+    # hand-off the river keeps ownership, so repairing the sheet cannot alter
+    # a single river transport record.
+    waterfall &= ~river
+    impact &= ~waterfall & ~river
     labels[waterfall] = 1
     labels[impact] = 2
     labels[river] = 3
@@ -278,6 +319,7 @@ def main() -> None:
         scales=scales,
         support=support,
         labels=labels,
+        waterfall_confidence=waterfall_confidence,
     )
     report = {
         **metadata,
@@ -295,14 +337,15 @@ def main() -> None:
             "waterfall_max_support": WATERFALL_MAX_SUPPORT,
             "waterfall_interior_max_support": WATERFALL_INTERIOR_MAX_SUPPORT,
             "waterfall_interior_edge_margin": WATERFALL_INTERIOR_EDGE_MARGIN,
-            "waterfall_segmentation": "fixed_gaussian_owner_set_inside_measured_silhouette",
-            "waterfall_screen_contour": WATERFALL_SCREEN_CONTOUR.tolist(),
+            "waterfall_segmentation": "source_panorama_semantic_mask_plus_visible_depth_layer",
+            "waterfall_mask": str(args.waterfall_mask.resolve()),
+            "impact_mask": str(args.impact_mask.resolve()),
             "canonical_vertical_fov_degrees": CANONICAL_VERTICAL_FOV_DEGREES,
             "canonical_aspect": CANONICAL_ASPECT,
             "river_max_support": RIVER_MAX_SUPPORT,
             "river_surface_y": RIVER_SURFACE_Y,
             "river_surface_half_thickness": RIVER_SURFACE_HALF_THICKNESS,
-            "impact_transport": "disabled_pending_separate_mask",
+            "impact_transport": "semantic_subset_of_complete_open-outlet_waterfall",
         },
         "position_bounds": {
             "minimum": positions.min(axis=0).tolist(),

@@ -5,7 +5,9 @@ using UnityEngine;
 [InitializeOnLoad]
 public static class JstFlowAcceptanceRunner
 {
-    const string RequestPath = "Temp/JstFlowAcceptance.request";
+    static string RequestPath => Path.Combine(
+        Directory.GetParent(Application.dataPath)!.FullName,
+        "Temp", "JstFlowAcceptance.request");
     const string ArmedKey = "JST.FlowAcceptance.Armed";
     static double startedAt;
     static int stage;
@@ -52,6 +54,12 @@ public static class JstFlowAcceptanceRunner
         enterRequested = true;
         EditorApplication.update -= EnterWhenReady;
         EditorApplication.update += EnterWhenReady;
+    }
+
+    [MenuItem("JST World/Run Flow Acceptance")]
+    public static void RunFromMenu()
+    {
+        StartIfRequested();
     }
 
     static void EnterWhenReady()
