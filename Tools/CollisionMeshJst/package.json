@@ -1,0 +1,12 @@
+{
+  "name": "jst-collision-mesh",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "filter-water": "node filter-water.mjs"
+  },
+  "dependencies": {
+    "@playcanvas/splat-transform": "3.13.1",
+    "playcanvas": "2.24.3"
+  }
+}
