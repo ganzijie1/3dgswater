@@ -12,6 +12,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import math
 import struct
 from pathlib import Path
 
@@ -64,7 +65,13 @@ def normalized(values: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
 
 
 def upstream_graph(
-    points: np.ndarray, direction: np.ndarray
+    points: np.ndarray,
+    direction: np.ndarray,
+    target_group_size: int = 64,
+    minimum_progress_step: float = 0.0,
+    minimum_group_size: int = 2,
+    merge_sparse_groups_below: int = 0,
+    balanced_cross_bins: bool = False,
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     scale = np.maximum(
         np.quantile(points, 0.99, axis=0) - np.quantile(points, 0.01, axis=0),
@@ -76,26 +83,76 @@ def upstream_graph(
     low = np.quantile(cross, 0.002, axis=0)
     high = np.quantile(cross, 0.998, axis=0)
     span = np.maximum(high - low, 1e-4)
-    target_groups = max(8, round(len(points) / 64))
+    target_groups = max(8, round(len(points) / target_group_size))
     aspect = span[0] / span[1]
     bins0 = max(2, round(np.sqrt(target_groups * aspect)))
     bins1 = max(2, round(np.sqrt(target_groups / aspect)))
     q = np.clip((cross - low) / span, 0.0, 0.999999)
-    cell0 = np.floor(q[:, 0] * bins0).astype(np.int64)
-    cell1 = np.floor(q[:, 1] * bins1).astype(np.int64)
-    raw_group = cell0 + bins0 * cell1
-    _, group = np.unique(raw_group, return_inverse=True)
+    if balanced_cross_bins:
+        # Quantile-balanced world-space tubes avoid empty edge bins and never
+        # need to connect a sparse silhouette fragment to a distant column.
+        group = np.empty(len(points), dtype=np.int64)
+        group_id = 0
+        for band0 in np.array_split(np.argsort(q[:, 0]), bins0):
+            ordered1 = band0[np.argsort(q[band0, 1])]
+            for band1 in np.array_split(ordered1, bins1):
+                if len(band1) == 0:
+                    continue
+                group[band1] = group_id
+                group_id += 1
+    else:
+        cell0 = np.floor(q[:, 0] * bins0).astype(np.int64)
+        cell1 = np.floor(q[:, 1] * bins1).astype(np.int64)
+        raw_group = cell0 + bins0 * cell1
+        _, group = np.unique(raw_group, return_inverse=True)
+
+    if merge_sparse_groups_below > 0:
+        counts = np.bincount(group)
+        dense_groups = np.flatnonzero(counts >= merge_sparse_groups_below)
+        sparse_groups = np.flatnonzero(counts < merge_sparse_groups_below)
+        if len(dense_groups) == 0:
+            raise RuntimeError("No complete flow tube is available for sparse-group merging")
+        centroids = np.stack(
+            [np.mean(q[group == group_id], axis=0) for group_id in dense_groups]
+        )
+        for group_id in sparse_groups:
+            members = group == group_id
+            sparse_centroid = np.mean(q[members], axis=0)
+            nearest = dense_groups[
+                np.argmin(np.sum((centroids - sparse_centroid) ** 2, axis=1))
+            ]
+            group[members] = nearest
+        _, group = np.unique(group, return_inverse=True)
 
     chosen = np.arange(len(points), dtype=np.int64)
     recycling = np.zeros(len(points), dtype=bool)
     for group_id in range(int(group.max()) + 1):
         members = np.flatnonzero(group == group_id)
-        if len(members) < 2:
+        if len(members) < minimum_group_size:
             continue
         ordered = members[np.argsort(progress[members])]
-        chosen[ordered[:-1]] = ordered[1:]
-        chosen[ordered[-1]] = ordered[0]
-        recycling[ordered[-1]] = True
+        stride = 1
+        if minimum_progress_step > 0.0:
+            # SPZ positions are quantized, so many splats have exactly equal
+            # progress.  A one-index roll would exchange colours sideways at
+            # the same height.  Increase the permutation stride until every
+            # non-boundary edge advances and the median advance is visible.
+            while stride < len(ordered):
+                delta = progress[ordered[stride:]] - progress[ordered[:-stride]]
+                if np.all(delta > 1e-6) and np.median(delta) >= minimum_progress_step:
+                    break
+                stride += 1
+            # A roll whose stride shares a divisor with the column length
+            # splits into short sub-cycles and looks like a periodic reset.
+            # Advance to a coprime stride so every colour traverses the entire
+            # physical flow tube before returning at its inlet.
+            while stride < len(ordered) and math.gcd(stride, len(ordered)) != 1:
+                stride += 1
+        if stride >= len(ordered):
+            continue
+        chosen[ordered[:-stride]] = ordered[stride:]
+        chosen[ordered[-stride:]] = ordered[:stride]
+        recycling[ordered[-stride:]] = True
     return chosen, recycling, group
 
 
@@ -127,9 +184,22 @@ def main() -> None:
         local_points = positions[global_ids]
         if len(global_ids) < 256:
             raise RuntimeError(f"{name} segmentation contains only {len(global_ids)} splats")
-        local_upstream, recycling, streamline = upstream_graph(
-            local_points, direction
-        )
+        if owner == WATERFALL:
+            # A waterfall is a three-dimensional Eulerian field, not a set of
+            # screen-space stripes.  Bin the two cross-flow world axes (x,z),
+            # then order only along +y so backtraced appearance moves under
+            # gravity toward -y without mixing front and rear geometry.
+            local_upstream, recycling, streamline = upstream_graph(
+                local_points,
+                direction,
+                96,
+                minimum_progress_step=0.04,
+                balanced_cross_bins=True,
+            )
+        else:
+            local_upstream, recycling, streamline = upstream_graph(
+                local_points, direction, 64
+            )
         records[global_ids, 0] = global_ids[local_upstream].astype(np.uint32)
         records[global_ids, 1] = owner
 

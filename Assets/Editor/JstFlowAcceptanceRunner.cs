@@ -1,5 +1,4 @@
 using System.IO;
-using Gsplat;
 using UnityEditor;
 using UnityEngine;
 
@@ -7,28 +6,49 @@ using UnityEngine;
 public static class JstFlowAcceptanceRunner
 {
     const string RequestPath = "Temp/JstFlowAcceptance.request";
+    const string ArmedKey = "JST.FlowAcceptance.Armed";
     static double startedAt;
-    static GsplatTrajectoryFlow flow;
     static int stage;
     static bool enterRequested;
 
     static JstFlowAcceptanceRunner()
     {
+        EditorApplication.update += StartIfRequested;
         EditorApplication.delayCall += StartIfRequested;
         EditorApplication.playModeStateChanged += OnPlayModeChanged;
     }
 
     static void StartIfRequested()
     {
-        if (!File.Exists(RequestPath) || EditorApplication.isPlayingOrWillChangePlaymode)
+        if (!File.Exists(RequestPath))
             return;
+
+        // Importing shaders, compute programs, or the one-million-entry flow map
+        // while Play Mode is using their GraphicsBuffers can hang the D3D12 device.
+        // Keep the request pending until Unity is safely back in Edit Mode.
+        if (EditorApplication.isPlayingOrWillChangePlaymode
+            || EditorApplication.isCompiling || EditorApplication.isUpdating)
+            return;
+
         File.Delete(RequestPath);
+        AssetDatabase.ImportAsset(
+            "Packages/com.arloopa.unitysplats/Runtime/Shaders/Gsplat.shader",
+            ImportAssetOptions.ForceUpdate | ImportAssetOptions.ForceSynchronousImport);
+        AssetDatabase.ImportAsset(
+            "Assets/Resources/JstTrajectoryFlowState.compute",
+            ImportAssetOptions.ForceUpdate | ImportAssetOptions.ForceSynchronousImport);
+        AssetDatabase.ImportAsset(
+            "Assets/Resources/TrajectoryFlowNet/jst_appearance_transport.bytes",
+            ImportAssetOptions.ForceUpdate | ImportAssetOptions.ForceSynchronousImport);
+        SessionState.SetBool(ArmedKey, true);
         enterRequested = true;
+        EditorApplication.update -= EnterWhenReady;
         EditorApplication.update += EnterWhenReady;
     }
 
     public static void RunFromCommandLine()
     {
+        SessionState.SetBool(ArmedKey, true);
         enterRequested = true;
         EditorApplication.update -= EnterWhenReady;
         EditorApplication.update += EnterWhenReady;
@@ -47,15 +67,15 @@ public static class JstFlowAcceptanceRunner
 
     static void OnPlayModeChanged(PlayModeStateChange change)
     {
-        if (change != PlayModeStateChange.EnteredPlayMode)
+        if (change != PlayModeStateChange.EnteredPlayMode
+            || !SessionState.GetBool(ArmedKey, false))
             return;
+        SessionState.EraseBool(ArmedKey);
         startedAt = EditorApplication.timeSinceStartup;
-        flow = Object.FindAnyObjectByType<GsplatTrajectoryFlow>();
-        if (flow) flow.enabled = false;
         stage = 0;
         Directory.CreateDirectory("Logs/JstFlowAcceptance");
         EditorApplication.update += Observe;
-        Debug.Log("JST_FLOW_ACCEPTANCE_BEGIN duration=36s camera=fixed geometry=fixed opacity=fixed");
+        Debug.Log("JST_WATERFALL_SEQUENCE_BEGIN camera=fixed frames=8 interval=0.75s");
     }
 
     static void Observe()
@@ -66,33 +86,14 @@ public static class JstFlowAcceptanceRunner
             return;
         }
         double elapsed = EditorApplication.timeSinceStartup - startedAt;
-        if (stage == 0 && elapsed >= 2.0)
+        if (stage < 8 && elapsed >= 3.0 + stage * 0.75)
         {
-            Capture("02s-flow-disabled.png");
-            if (flow) flow.enabled = true;
+            Capture($"waterfall-down-{stage:D2}.png");
             stage++;
         }
-        else if (stage == 1 && elapsed >= 8.0)
+        else if (stage == 8)
         {
-            Capture("08s-flow-enabled.png");
-            stage++;
-        }
-        else if (stage == 2 && elapsed >= 20.0)
-        {
-            Capture("20s-flow-enabled.png");
-            stage++;
-        }
-        else if (stage == 3 && elapsed >= 35.0)
-        {
-            Capture("35s-flow-enabled.png");
-            if (flow) flow.enabled = false;
-            stage++;
-        }
-        else if (stage == 4 && elapsed >= 36.0)
-        {
-            Capture("36s-flow-disabled.png");
-            if (flow) flow.enabled = true;
-            Debug.Log("JST_FLOW_ACCEPTANCE_36S_COMPLETE camera remained fixed");
+            Debug.Log("JST_WATERFALL_SEQUENCE_COMPLETE camera remained fixed");
             EditorApplication.update -= Observe;
             stage++;
         }
@@ -100,7 +101,9 @@ public static class JstFlowAcceptanceRunner
 
     static void Capture(string fileName)
     {
-        ScreenCapture.CaptureScreenshot(Path.Combine(
-            "Logs/JstFlowAcceptance", fileName));
+        string projectRoot = Directory.GetParent(Application.dataPath)!.FullName;
+        string path = Path.Combine(projectRoot, "Logs", "JstFlowAcceptance", fileName);
+        ScreenCapture.CaptureScreenshot(path);
+        Debug.Log($"JST_WATERFALL_CAPTURE {path}");
     }
 }

@@ -120,6 +120,8 @@ Shader "Gsplat/Standard"
             {
                 float2 uv : TEXCOORD0;
                 float3 volumeLighting : TEXCOORD1;
+                float3 originalColor : TEXCOORD2;
+                nointerpolation float flowOwner : TEXCOORD3;
                 float4 vertex : SV_POSITION;
                 float4 color: COLOR;
                 UNITY_VERTEX_OUTPUT_STEREO
@@ -168,8 +170,11 @@ Shader "Gsplat/Standard"
                 float4 color;
                 float3 modelCenter;
                 float3 modelNormal;
+                float3 originalColor;
+                float flowOwner;
                 if (!InitSplatData(source, mul(UNITY_MATRIX_V, _MATRIX_M), _Antialiased != 0,
-                                   center, corner, color, modelCenter, modelNormal))
+                                   center, corner, color, modelCenter, modelNormal,
+                                   originalColor, flowOwner))
                     return o;
 
                 if (color.w <= 1.0 / 255.0)
@@ -189,6 +194,8 @@ Shader "Gsplat/Standard"
                 o.color = color;
                 o.uv = corner.uv;
                 o.volumeLighting = GsplatEvaluateVolumeLighting(modelCenter, modelNormal);
+                o.originalColor = originalColor;
+                o.flowOwner = flowOwner;
                 return o;
             }
 
@@ -204,7 +211,11 @@ Shader "Gsplat/Standard"
                 float alpha = (exp(-A * 4.0) + falloff) * i.color.a;
 
                 if (alpha < 1.0 / 255.0) discard;
-                float3 color = _GammaToLinear ? GammaToLinearSpace(i.color.rgb) : i.color.rgb;
+                // TrajectoryFlowNet ownership is assigned per Gaussian in asset-local
+                // space. Do not add a camera-space waterfall patch here: it clips into
+                // a visible rectangle and moves with the view instead of the world.
+                float3 sourceColor = i.color.rgb;
+                float3 color = _GammaToLinear ? GammaToLinearSpace(sourceColor) : sourceColor;
                 if (_GsplatRelightParams.w > 0.5)
                 {
                     // The normal Game-camera map and dimensions travel with the queued draw.

@@ -35,14 +35,20 @@ void StepState(uint3 dispatchId : SV_DispatchThreadID)
     uint next = (uint)round(state.y);
     uint4 map = _TrajectoryFlowMap[current];
     float learnedSpeed = asfloat(map.z);
-    float stepsPerSecond = owner == 1u ? 11.0 : 6.0;
+    // The falling sheet uses a world-space (x,z) Eulerian flow tube graph.
+    // Keep each step below one edge at the normal 20 Hz floor so interpolation
+    // remains visibly downward instead of saturating into vertical striping.
+    // The river's established rate remains untouched.
+    float stepsPerSecond = owner == 1u ? 8.0 : 6.0;
     float blend = state.z + dt * stepsPerSecond * learnedSpeed;
-    if (blend >= 1.0)
+    [loop]
+    for (uint hop = 0u; hop < 4u && blend >= 1.0; ++hop)
     {
         current = next;
         next = _TrajectoryFlowMap[current].x;
         blend -= 1.0;
     }
+    blend = min(blend, 0.999999);
     _TrajectoryFlowState[id] = float4(
         float(current), float(next), blend, float(owner));
 }

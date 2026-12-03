@@ -1,22 +1,22 @@
 {
   "format": "JSTFLOW2",
   "count": 1048576,
-  "source_splats_sha256": "88cf9ac3b02f150cd7f7eb0b6d64db995bd5b55bb22ae550235461412210489c",
+  "source_splats_sha256": "1d9fd17106dd5d66bbb7c5012e4740de3f2ec13e72bd035eaf41f33034762cf7",
   "river_checkpoint_sha256": "9c15f01b95493980125289fc46947d9833c33f3c883a42355871a1e61700b675",
   "waterfall_checkpoint_sha256": "27ed2249243a7852bfb9583261f7f7ecd14d73f54f0074cb30363cdfe3b4e05e",
-  "output_sha256": "802693fba4d5294f237ae459a5a81036e5eaefeee24b637768f21d964dc5683f",
+  "output_sha256": "a81d15b7641ab6e7373b252205d7c3a869ada54c0423ac233ec9c63e82753408",
   "owner_counts": {
-    "solid_or_unowned": 922390,
-    "waterfall": 781,
+    "solid_or_unowned": 906257,
+    "waterfall": 16914,
     "river": 125405
   },
   "cross_owner_edges": 0,
   "graph": {
     "waterfall": {
-      "moving_edges": 781,
-      "physical_boundary_recycling_edges": 12,
+      "moving_edges": 16914,
+      "physical_boundary_recycling_edges": 1605,
       "backward_edges": 0,
-      "unique_source_ids": 781
+      "unique_source_ids": 16914
     },
     "river": {
       "moving_edges": 125148,
@@ -29,10 +29,10 @@
   "opacity_change": 0.0,
   "bounds": {
     "waterfall": [
-      -5.84817361831665,
-      4.242333889007568,
-      -2.280956983566284,
-      7.771425724029541
+      -7.732093334197998,
+      0.23652978241443634,
+      -0.417236328125,
+      11.0938138961792
     ],
     "river": [
       -0.863037109375,

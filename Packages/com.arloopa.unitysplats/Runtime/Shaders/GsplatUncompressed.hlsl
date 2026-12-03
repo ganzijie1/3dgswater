@@ -21,7 +21,8 @@ StructuredBuffer<float4> _ColorBuffer;
 
 bool InitSplatData(SplatSource source, float4x4 modelView, bool antialiased,
                    out SplatCenter center, out SplatCorner corner, out float4 color,
-                   out float3 modelCenter, out float3 modelNormal)
+                   out float3 modelCenter, out float3 modelNormal,
+                   out float3 originalColor, out float flowOwner)
 {
     #ifdef GSPLAT_VERTEX_TEXTURES
     int3 textureCoord = int3(GsplatLinearTextureCoord(source.id, _GsplatTextureWidth), 0);
@@ -40,6 +41,8 @@ bool InitSplatData(SplatSource source, float4x4 modelView, bool antialiased,
     color = _ColorTexture.Load(textureCoord);
     #else
     color = _ColorBuffer[source.id];
+    originalColor = color.rgb;
+    flowOwner = 0.0;
     #endif
     color.rgb = color.rgb * SH_C0 + 0.5;
     float3 originalCenter = modelCenter;

@@ -94,17 +94,20 @@ void UnpackSplat(uint4 packedData, out float4 color, out float3 modelCenter, out
 
 bool InitSplatData(SplatSource source, float4x4 modelView, bool antialiased,
                    out SplatCenter center, out SplatCorner corner, out float4 color,
-                   out float3 modelCenter, out float3 modelNormal)
+                   out float3 modelCenter, out float3 modelNormal,
+                   out float3 originalColor, out float flowOwner)
 {
     uint4 packedSplat = LoadPackedSplat(source.id);
     float3 scale;
     float4 quat;
     UnpackSplat(packedSplat, color, modelCenter, scale, quat);
+    originalColor = color.rgb;
     float3 originalCenter = modelCenter;
     SplatCovariance cov;
     TfnUnscentedTransform(source.id, color.rgb, scale, quat, modelCenter, cov);
     color.a *= TfnOpacity(source.id, originalCenter, color.rgb, color.a);
     float4 appearanceState = TfnAppearanceState(source.id);
+    flowOwner = appearanceState.w;
     if (_TrajectoryFlowEnabled != 0 && appearanceState.w >= 0.5)
     {
         float4 firstColor;

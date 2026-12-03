@@ -29,9 +29,27 @@ RIVER_EXTENTS = np.array([5.6, 0.75, 8.4], dtype=np.float32)
 RIVER_SURFACE_Y = -0.205
 RIVER_SURFACE_HALF_THICKNESS = 0.115
 WATERFALL_MAX_SUPPORT = 0.30
+WATERFALL_INTERIOR_MAX_SUPPORT = 0.60
+WATERFALL_INTERIOR_EDGE_MARGIN = 0.008
 RIVER_MAX_SUPPORT = 0.105
-
-
+CANONICAL_VERTICAL_FOV_DEGREES = 100.0
+CANONICAL_ASPECT = 2560.0 / 1440.0
+# Clockwise screen-space contour of the visible falling sheet in the canonical
+# JST camera.  This is deliberately the sheet only: it stops above the river
+# hand-off and excludes the adjacent cliff and sky.
+WATERFALL_SCREEN_CONTOUR = np.array(
+    [
+        [0.3024, 0.1215],
+        [0.3513, 0.1424],
+        [0.4430, 0.1910],
+        [0.4509, 0.3889],
+        [0.4411, 0.4271],
+        [0.3962, 0.4444],
+        [0.3356, 0.4271],
+        [0.3083, 0.3924],
+    ],
+    dtype=np.float32,
+)
 def sha256(path: Path) -> str:
     digest = hashlib.sha256()
     with path.open("rb") as handle:
@@ -139,6 +157,56 @@ def support_inside_box(
     return np.all(np.abs(points - center) + support[:, None] <= extents, axis=1)
 
 
+def inside_polygon(points: np.ndarray, polygon: np.ndarray) -> np.ndarray:
+    """Vectorized even/odd screen-space polygon test."""
+    x = points[:, 0]
+    y = points[:, 1]
+    result = np.zeros(len(points), dtype=bool)
+    for start, end in zip(polygon, np.roll(polygon, -1, axis=0)):
+        spans = (start[1] > y) != (end[1] > y)
+        intersection = (
+            (end[0] - start[0])
+            * (y - start[1])
+            / (end[1] - start[1] + 1e-12)
+            + start[0]
+        )
+        result ^= spans & (x < intersection)
+    return result
+
+
+def polygon_edge_distance(points: np.ndarray, polygon: np.ndarray) -> np.ndarray:
+    """Return distance to the closest contour edge in normalized screen space."""
+    distance = np.full(len(points), np.inf, dtype=np.float32)
+    for index in range(len(polygon)):
+        start = polygon[index]
+        end = polygon[(index + 1) % len(polygon)]
+        edge = end - start
+        denominator = float(np.dot(edge, edge))
+        projection = np.clip(((points - start) @ edge) / denominator, 0.0, 1.0)
+        closest = start + projection[:, None] * edge
+        distance = np.minimum(
+            distance, np.linalg.norm(points - closest, axis=1)
+        )
+    return distance
+
+
+def canonical_screen_positions(points: np.ndarray) -> np.ndarray:
+    """Project Unity RUF points through the identity JST player camera."""
+    tan_half_fov = np.tan(np.deg2rad(CANONICAL_VERTICAL_FOV_DEGREES) * 0.5)
+    depth = points[:, 2]
+    safe_depth = np.where(np.abs(depth) > 1e-5, depth, 1e-5)
+    return np.stack(
+        [
+            0.5
+            + 0.5
+            * points[:, 0]
+            / (safe_depth * tan_half_fov * CANONICAL_ASPECT),
+            0.5 - 0.5 * points[:, 1] / (safe_depth * tan_half_fov),
+        ],
+        axis=1,
+    ).astype(np.float32)
+
+
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--input", type=Path, required=True)
@@ -148,8 +216,12 @@ def main() -> None:
     positions, colours, alpha, scales, metadata = read_spz(args.input)
     support = 3.0 * np.max(scales, axis=1)
     water = water_colour_score(colours) >= 0.55
-    waterfall_volume = support_inside_box(
-        positions, support, WATERFALL_CENTER, WATERFALL_EXTENTS
+    canonical_screen = canonical_screen_positions(positions)
+    waterfall_silhouette = inside_polygon(
+        canonical_screen, WATERFALL_SCREEN_CONTOUR
+    )
+    waterfall_edge_distance = polygon_edge_distance(
+        canonical_screen, WATERFALL_SCREEN_CONTOUR
     )
     river_volume = support_inside_box(positions, support, RIVER_CENTER, RIVER_EXTENTS)
     river_min_y = RIVER_SURFACE_Y - RIVER_SURFACE_HALF_THICKNESS
@@ -158,20 +230,23 @@ def main() -> None:
     # Labels are exclusive by construction: 0 solid/unowned, 1 waterfall,
     # 2 impact foam, 3 river. The impact band owns the hand-off region.
     labels = np.zeros(len(positions), dtype=np.uint8)
-    # The compressed waterfall contains pale blue values that the earlier
-    # saturated-cyan threshold discarded.  Its audited 3-D sheet volume is
-    # narrow, so admit only blue-dominant bright points inside that volume.
-    waterfall_colour = (
-        (colours[:, 2] - colours[:, 0] > 0.05)
-        & (colours[:, 1] - colours[:, 0] > 0.02)
-        & (colours[:, 2] > 0.55)
-        & (colours[:, 1] > 0.50)
-    )
+    # Stored colour is not a reliable ownership cue for this sheet: its dark
+    # vertical streaks and pale highlights are essential visible contributors.
+    # Assign only Gaussian centres inside the measured waterfall silhouette.
+    # This fixed owner set is camera-independent at runtime and needs no
+    # screen-space fragment patch.
     waterfall = (
-        waterfall_colour
-        & waterfall_volume
+        waterfall_silhouette
+        & (positions[:, 2] > 0.0)
         & (positions[:, 1] > river_max_y + 0.18)
-        & (support <= WATERFALL_MAX_SUPPORT)
+        & (alpha > 0.01)
+        & (
+            (support <= WATERFALL_MAX_SUPPORT)
+            | (
+                (waterfall_edge_distance >= WATERFALL_INTERIOR_EDGE_MARGIN)
+                & (support <= WATERFALL_INTERIOR_MAX_SUPPORT)
+            )
+        )
     )
     # Impact foam remains fixed until it has its own non-overlapping mask.  It
     # must never inherit the falling-sheet or river transport by proximity.
@@ -218,6 +293,12 @@ def main() -> None:
         "segmentation_contract": {
             "support_sigma": 3.0,
             "waterfall_max_support": WATERFALL_MAX_SUPPORT,
+            "waterfall_interior_max_support": WATERFALL_INTERIOR_MAX_SUPPORT,
+            "waterfall_interior_edge_margin": WATERFALL_INTERIOR_EDGE_MARGIN,
+            "waterfall_segmentation": "fixed_gaussian_owner_set_inside_measured_silhouette",
+            "waterfall_screen_contour": WATERFALL_SCREEN_CONTOUR.tolist(),
+            "canonical_vertical_fov_degrees": CANONICAL_VERTICAL_FOV_DEGREES,
+            "canonical_aspect": CANONICAL_ASPECT,
             "river_max_support": RIVER_MAX_SUPPORT,
             "river_surface_y": RIVER_SURFACE_Y,
             "river_surface_half_thickness": RIVER_SURFACE_HALF_THICKNESS,
