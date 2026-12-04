@@ -1,0 +1,9 @@
+<Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup Condition="'$(MSBuildProjectName)' == 'Assembly-CSharp'">
+    <Compile Include="$(MSBuildThisFileDirectory)..\..\Assets\Scripts\JstMultiviewRgbCapture.cs" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(MSBuildProjectName)' == 'Assembly-CSharp-Editor'">
+    <Compile Include="$(MSBuildThisFileDirectory)..\..\Assets\Editor\JstMultiviewCapturePlanner.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)..\..\Assets\Editor\JstMultiviewCaptureLauncher.cs" />
+  </ItemGroup>
+</Project>
