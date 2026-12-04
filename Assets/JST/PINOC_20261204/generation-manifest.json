@@ -1,0 +1,100 @@
+{
+  "schemaVersion": 1,
+  "createdAt": "2026-12-04T16:40:18.6335486+08:00",
+  "provider": "Viggle PINOC",
+  "model": "JST-2",
+  "taskId": "74d3990c-ecb2-49e0-9642-7f9d33aa424f",
+  "assetPublicId": "2e128c36-c59c-568a-a498-4e9b92e54b06",
+  "displayName": "JST-2 Waterfall World Complete 2026-12-04",
+  "input": {
+    "kind": "equirectangular-panorama",
+    "file": "JST-2-source-panorama.png",
+    "width": 2048,
+    "height": 1024,
+    "sha256": "F55FECF3CCD1FCFA8EBA8F042008B7454FA965FEF30F2772D520495819436EBB"
+  },
+  "promptProvenance": {
+    "file": "mother-image-prompts-20261120(1).md",
+    "sha256": "F5D57E9ECBC9427B471939345192731AF6B61BA97F230F46B37B46E96A00CD01",
+    "role": "style, camera and composition constraints archived with this build",
+    "providerBehavior": "PINOC panorama reconstruction reconstructs the supplied panorama directly and does not apply text prompt content on this path"
+  },
+  "generation": {
+    "autoExpand": true,
+    "finalSceneVersion": 2,
+    "creditsBefore": 60,
+    "creditsAfter": 49,
+    "creditsCharged": 11,
+    "additionalPaidExpandsRun": 0
+  },
+  "sceneFrame": {
+    "downAxis": "-y",
+    "upAxis": "+y",
+    "units": "arbitrary reconstruction units",
+    "spzBounds": {
+      "x": [-15.3093, 16.2041],
+      "y": [-0.59375, 17.6667],
+      "z": [-16.0171, 17.6594]
+    },
+    "estimatedMetresPerUnitFromFloor": 2.5263157895,
+    "estimationNote": "1.5 m nominal camera height divided by 0.59375 scene units to the nearest -Y floor bound; validate against an in-scene reference before production scaling"
+  },
+  "visualAsset": {
+    "spz": {
+      "file": "JST-2-iter2.spz",
+      "bytes": 17427744,
+      "sha256": "531721C627FE9CE955AD030BB1C5E79E8B3675F1EFFBD3807119DAAFC83E20B4",
+      "formatVersion": 4,
+      "gaussians": 1048576,
+      "sphericalHarmonicsDegree": 0,
+      "source": "PINOC final scene version 2"
+    },
+    "ply": {
+      "file": "JST-2-iter2-gaussian.ply",
+      "bytes": 71303585,
+      "sha256": "F2AE842C581E05D5C413CAD45A3742079A1AE4DFE76E0474CB3B5C112F14990E",
+      "vertices": 1048576,
+      "source": "loss-preserving format decode of the final SPZ with Niantic Labs spz_to_ply",
+      "converterRepository": "https://github.com/nianticlabs/spz",
+      "converterCommit": "d5abdee9b37c426a0b66b961c3d43b5857a24f4f"
+    }
+  },
+  "collisionAsset": {
+    "glb": {
+      "file": "JST-2-iter2-collider.glb",
+      "bytes": 3726016,
+      "sha256": "FF0E76DFCEE3BCC12A4FE5222B8D5C2DD3DB18402B5D984067E60FC64281481C",
+      "vertices": 103456,
+      "triangles": 206980,
+      "watertight": true
+    },
+    "obj": {
+      "file": "JST-2-iter2-collider.obj",
+      "bytes": 7829627,
+      "sha256": "EFCC625F552191FD65F26E52C174B6C8652A331D90F98B4FC5264C45D34C92F0"
+    },
+    "provenance": "locally derived collision candidate from the exact final Gaussian PLY; it is not represented as PINOC's server-exported collider",
+    "coordinateSystem": "aligned to source SPZ/PLY, Y-up and -Y down",
+    "bounds": [[-11.819998741149902, -0.5399999618530273, -9.299999237060547], [12.060001373291016, 6.059999942779541, 9.540000915527344]],
+    "details": "JST-2-iter2-collider.collider.json"
+  },
+  "postExpandMeasurement": {
+    "sceneVersion": 2,
+    "measuredFovDegrees": 100,
+    "remainingSuggestedViews": 6,
+    "bestRemainingView": {
+      "viewId": "v1@2",
+      "holePercent": 5.8172813426751295,
+      "blurredPercent": 14.742606518430653
+    },
+    "action": "No further expand was run because the approved 11-credit ceiling was fully consumed"
+  },
+  "validation": {
+    "spzHeader": "NGSP version 4",
+    "spzInfoSucceeded": true,
+    "plyVertexCountMatchesSpz": true,
+    "glbLoadSucceeded": true,
+    "thumbnail": "JST-2-iter2-thumbnail.webp",
+    "colliderPreview": "JST-2-iter2-collider-preview.png"
+  }
+}

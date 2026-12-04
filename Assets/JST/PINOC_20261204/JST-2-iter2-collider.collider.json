@@ -1,0 +1,35 @@
+{
+  "source": "E:\\game\\dev-gzj\\JST2-PINOC-Complete-20261204\\JST-2-iter2-gaussian.ply",
+  "provenance": "locally-derived collision candidate from official JST-2 SPZ decoded to Gaussian PLY",
+  "coordinateSystem": "source Y-up; downAxis=-y",
+  "voxelSizeSceneUnits": 0.12,
+  "filter": {
+    "alphaMin": 0.35,
+    "maxGaussianSigma": 0.8,
+    "radius": 12.0,
+    "minY": -1.0,
+    "maxY": 6.0
+  },
+  "inputGaussians": 1048576,
+  "selectedGaussians": 205537,
+  "gridDimensions": [
+    203,
+    59,
+    161
+  ],
+  "vertices": 103456,
+  "triangles": 206980,
+  "bounds": [
+    [
+      -11.819999046325684,
+      -0.5399999690055848,
+      -9.299999542236328
+    ],
+    [
+      12.060000953674315,
+      6.060000030994415,
+      9.540000457763671
+    ]
+  ],
+  "watertight": true
+}
