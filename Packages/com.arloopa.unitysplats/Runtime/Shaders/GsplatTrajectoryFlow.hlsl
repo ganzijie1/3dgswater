@@ -26,7 +26,16 @@ float3 TfnAdvectAppearance(float3 p, float3 color, uint id)
 float TfnOpacity(uint id, float3 originalCenter, float3 color,
     float sourceOpacity)
 {
-    return _TrajectoryFlowPass == 0 ? 1.0 : 0.0;
+    if (_TrajectoryFlowPass != 0)
+        return 0.0;
+    float4 state = TfnAppearanceState(id);
+    uint owner = (uint)round(state.w);
+    // Negative blend is the waterfall's open outlet/source transition. It is
+    // deliberately invisible; no bottom Gaussian is ever rendered on a path
+    // back to the lip, so a reset band cannot enter the waterfall or sky.
+    if (owner == 1u && state.z < 0.0)
+        return 0.0;
+    return 1.0;
 }
 
 void TfnUnscentedTransform(uint id, float3 color, float3 scale, float4 quat,

@@ -109,14 +109,14 @@ public static class JstWorldSetup
         if (trajectoryFlow == null)
             trajectoryFlow = renderer.gameObject.AddComponent<GsplatTrajectoryFlow>();
         trajectoryFlow.ConfigureJstWaterVolumes();
-        // The PINOC iteration changes Gaussian ordering and visibility ownership.
-        // The old per-Gaussian transport map would deform sky and terrain, so keep
-        // it installed but disabled until a new depth-aware water mask is baked.
-        trajectoryFlow.enabled = false;
+        // This map is regenerated from the PINOC iteration-2 SPZ itself: source
+        // panorama semantics, visible-depth ownership, and mutually exclusive
+        // river/waterfall labels all use the new Gaussian ordering.
+        trajectoryFlow.enabled = true;
         var trajectoryBridge = renderer.GetComponent<TrajectoryFlowNetBridge>();
         if (trajectoryBridge == null)
             trajectoryBridge = renderer.gameObject.AddComponent<TrajectoryFlowNetBridge>();
-        trajectoryBridge.enabled = false;
+        trajectoryBridge.enabled = true;
         Selection.activeGameObject = player;
         EditorSceneManager.SaveScene(scene, ScenePath);
         AssetDatabase.SaveAssets();

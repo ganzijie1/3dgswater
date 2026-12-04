@@ -12,6 +12,7 @@ public static class JstFlowAcceptanceRunner
     static double startedAt;
     static int stage;
     static bool enterRequested;
+    const int CaptureCount = 36;
 
     static JstFlowAcceptanceRunner()
     {
@@ -83,7 +84,7 @@ public static class JstFlowAcceptanceRunner
         stage = 0;
         Directory.CreateDirectory("Logs/JstFlowAcceptance");
         EditorApplication.update += Observe;
-        Debug.Log("JST_WATERFALL_SEQUENCE_BEGIN camera=fixed frames=8 interval=0.75s");
+        Debug.Log($"JST_WATER_SEQUENCE_BEGIN camera=fixed frames={CaptureCount} interval=1.0s");
     }
 
     static void Observe()
@@ -94,14 +95,14 @@ public static class JstFlowAcceptanceRunner
             return;
         }
         double elapsed = EditorApplication.timeSinceStartup - startedAt;
-        if (stage < 8 && elapsed >= 3.0 + stage * 0.75)
+        if (stage < CaptureCount && elapsed >= 3.0 + stage)
         {
-            Capture($"waterfall-down-{stage:D2}.png");
+            Capture($"water-flow-{stage:D2}.png");
             stage++;
         }
-        else if (stage == 8)
+        else if (stage == CaptureCount)
         {
-            Debug.Log("JST_WATERFALL_SEQUENCE_COMPLETE camera remained fixed");
+            Debug.Log("JST_WATER_SEQUENCE_COMPLETE camera=fixed duration=38s");
             EditorApplication.update -= Observe;
             stage++;
         }

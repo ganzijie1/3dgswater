@@ -125,7 +125,11 @@ bool InitSplatData(SplatSource source, float4x4 modelView, bool antialiased,
         // compute reinjects at the lip without a visible cross-scene reset.
         float gravityBlend = appearanceState.z < 0.0
             ? 0.0 : saturate(appearanceState.z);
-        float3 advectedCenter = lerp(currentCenter, nextCenter, gravityBlend);
+        // Gravity owns the falling sheet direction. Keep each Gaussian's
+        // lateral/depth anchor and advect only world-local Y, so neighbouring
+        // graph samples can never spread the waterfall sideways or into sky.
+        float3 advectedCenter = originalCenter;
+        advectedCenter.y = lerp(currentCenter.y, nextCenter.y, gravityBlend);
         modelCenter = lerp(originalCenter, advectedCenter, flowWeight);
     }
     else if (_TrajectoryFlowEnabled != 0 && flowOwnerId == 3u)

@@ -1,0 +1,52 @@
+{
+  "format": "JSTFLOW2",
+  "count": 1048576,
+  "source_splats_sha256": "760eb32b2acdf551899c83e316e957852b61aa09f19868b9216eb2477b418e50",
+  "river_checkpoint_sha256": "9c15f01b95493980125289fc46947d9833c33f3c883a42355871a1e61700b675",
+  "waterfall_checkpoint_sha256": "27ed2249243a7852bfb9583261f7f7ecd14d73f54f0074cb30363cdfe3b4e05e",
+  "output_sha256": "51e396c732e9ea0fe426f4d58e00ece67d27741b3bd4b20d275cf810baa790f7",
+  "owner_counts": {
+    "solid_or_unowned": 978357,
+    "waterfall": 10067,
+    "river": 60152
+  },
+  "cross_owner_edges": 0,
+  "graph": {
+    "waterfall": {
+      "moving_edges": 10067,
+      "physical_boundary_recycling_edges": 601,
+      "continuous_inlet_source_edges": 601,
+      "rendered_outlet_to_inlet_edges": 0,
+      "backward_edges": 0,
+      "unique_source_ids": 10067
+    },
+    "river": {
+      "moving_edges": 60088,
+      "physical_boundary_recycling_edges": 771,
+      "continuous_inlet_source_edges": 0,
+      "backward_edges": 0,
+      "unique_source_ids": 60152,
+      "preserved_byte_for_byte": true
+    }
+  },
+  "geometry_displacement": "trajectory_integrated_translation",
+  "opacity_change": 0.0,
+  "waterfall_target_screen_speed": 60.0,
+  "waterfall_transport": "gravity_lagrangian_advection_on_segmented_3d_gaussian_surface",
+  "waterfall_direction": "gravity_down_only",
+  "waterfall_large_support_policy": "fixed_base_sheet; compact_texture_gaussians_advect",
+  "bounds": {
+    "waterfall": [
+      -1.2225273847579956,
+      -0.2846357524394989,
+      -0.16635644435882568,
+      1.367123007774353
+    ],
+    "river": [
+      -0.3056640625,
+      -0.09228515625,
+      0.5155512690544128,
+      0.7113979458808899
+    ]
+  }
+}

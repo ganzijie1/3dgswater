@@ -48,7 +48,21 @@ void StepState(uint3 dispatchId : SV_DispatchThreadID)
     // each edge's physical height.  The river retains its established rate.
     float stepsPerSecond = owner == 1u ? 1.0 : 6.0;
     bool recycling = state.z < 0.0;
-    float blend = recycling ? (-state.z - 1.0) : state.z;
+    // A waterfall is an open system. Once a trajectory reaches its physical
+    // outlet, remove that sample and re-inject it at its own segmented inlet
+    // without ever traversing an outlet-to-inlet return edge. The render pass
+    // suppresses this single source/sink transition frame, so there is no
+    // visible reset front or Gaussian travelling upward through the sky.
+    if (owner == 1u && recycling)
+    {
+        current = id;
+        next = _TrajectoryFlowMap[id].x;
+        bool inletIsOutlet = asfloat(_TrajectoryFlowMap[id].z) < 0.0;
+        _TrajectoryFlowState[id] = float4(
+            float(current), float(next), inletIsOutlet ? -1.0 : 0.0, state.w);
+        return;
+    }
+    float blend = state.z;
     blend += dt * stepsPerSecond * learnedSpeed;
     [loop]
     for (uint hop = 0u; hop < 16u && blend >= 1.0; ++hop)

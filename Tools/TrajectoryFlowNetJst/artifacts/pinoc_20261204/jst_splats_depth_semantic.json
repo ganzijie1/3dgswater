@@ -1,0 +1,53 @@
+{
+  "version": 4,
+  "count": 1048576,
+  "sh_degree": 0,
+  "fractional_bits": 12,
+  "source_coordinates": "RUB (implicit)",
+  "unity_coordinates": "RUF",
+  "source_sha256": "531721c627fe9ce955ad030bb1c5e79e8b3675f1effbd3807119daafc83e20b4",
+  "output": "E:\\game\\dev-gzj\\JST-Unity-World\\Tools\\TrajectoryFlowNetJst\\artifacts\\pinoc_20261204\\jst_splats_depth_semantic.npz",
+  "label_counts": {
+    "solid_or_unowned": 978357,
+    "waterfall": 10067,
+    "impact": 0,
+    "river": 60152
+  },
+  "duplicate_ownership": 0,
+  "segmentation_contract": {
+    "support_sigma": 3.0,
+    "waterfall_interior_max_support": 0.8,
+    "waterfall_segmentation": "source_panorama_semantic_mask_plus_visible_depth_layer",
+    "waterfall_transport_boundary": "three_sigma_angular_footprint_inside_source_semantic_mask",
+    "waterfall_transport_containment_ramp": [
+      1.0,
+      1.75
+    ],
+    "visible_depth_layer": "front_1.25_support_or_0.20_world_units_plus_masked_semantic_water_within_1.5",
+    "semantic_water_rescue_threshold": 0.15,
+    "waterfall_mask": "E:\\game\\dev-gzj\\JST-Unity-World\\Assets\\JST\\PINOC_20261204\\JST-2-waterfall-semantic-mask.png",
+    "impact_mask": "E:\\game\\dev-gzj\\JST-Unity-World\\Assets\\JST\\PINOC_20261204\\JST-2-impact-semantic-mask.png",
+    "river_mask": "E:\\game\\dev-gzj\\JST-Unity-World\\Assets\\JST\\PINOC_20261204\\JST-2-river-semantic-mask.png",
+    "waterfall_mask_sha256": "60b2dc762bb8c8076a2f4ae72b9b25fa890e1369446ef092275287a2cf0a17de",
+    "impact_mask_sha256": "3d502957a448205ff5c4f664683b2ea74dbcd3016fca633e528c60cc18fb0797",
+    "river_mask_sha256": "31a72c0be1673efaec315cd6d1e2da310e698d5ae9acce7f6c05c4a80a4d2159",
+    "canonical_vertical_fov_degrees": 100.0,
+    "canonical_aspect": 1.7777777777777777,
+    "river_segmentation": "source_panorama_semantic_mask_plus_front_visible_depth_layer",
+    "river_minimum_water_appearance_score": 0.15,
+    "river_support_limit": 0.9739573001861572,
+    "impact_transport": "semantic_subset_of_complete_open-outlet_waterfall"
+  },
+  "position_bounds": {
+    "minimum": [
+      -15.309326171875,
+      -0.59375,
+      -17.659423828125
+    ],
+    "maximum": [
+      16.2041015625,
+      17.666748046875,
+      16.01708984375
+    ]
+  }
+}

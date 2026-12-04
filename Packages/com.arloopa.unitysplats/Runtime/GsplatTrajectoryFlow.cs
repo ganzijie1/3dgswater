@@ -39,6 +39,8 @@ namespace Gsplat
 
         public GraphicsBuffer AppearanceMapBuffer { get; private set; }
         public int AppearanceMapCount { get; private set; }
+        float m_nextMapLoadAttempt;
+        bool m_missingMapLogged;
 
         public Vector4 AnimationParameters =>
             new(LoopSpeed, Displacement, 0f, FlowGain);
@@ -70,6 +72,17 @@ namespace Gsplat
             LoadAppearanceMap();
         }
 
+        void Update()
+        {
+            // Editor domain reload can enable this component before the large
+            // TextAsset import finishes. Retry at a bounded rate and stop as
+            // soon as the immutable GPU map has been created.
+            if (AppearanceMapBuffer != null || Time.realtimeSinceStartup < m_nextMapLoadAttempt)
+                return;
+            m_nextMapLoadAttempt = Time.realtimeSinceStartup + 1f;
+            LoadAppearanceMap();
+        }
+
         void OnDisable()
         {
             AppearanceMapBuffer?.Dispose();
@@ -83,9 +96,14 @@ namespace Gsplat
                 "TrajectoryFlowNet/jst_appearance_transport");
             if (!asset)
             {
-                Debug.LogWarning("JST TrajectoryFlowNet appearance transport is not installed yet.");
+                if (!m_missingMapLogged)
+                {
+                    Debug.LogWarning("JST TrajectoryFlowNet appearance transport is not installed yet; waiting for import.");
+                    m_missingMapLogged = true;
+                }
                 return;
             }
+            m_missingMapLogged = false;
             using var stream = new MemoryStream(asset.bytes, false);
             using var reader = new BinaryReader(stream);
             string magic = Encoding.ASCII.GetString(reader.ReadBytes(8));
@@ -109,6 +127,7 @@ namespace Gsplat
             };
             AppearanceMapBuffer.SetData(records);
             AppearanceMapCount = count;
+            Debug.Log($"JST_TRAJECTORY_FLOW_MAP_LOADED count={count:N0} bytes={asset.bytes.Length:N0}");
         }
     }
 }

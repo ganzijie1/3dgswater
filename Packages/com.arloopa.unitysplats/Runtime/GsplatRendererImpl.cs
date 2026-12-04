@@ -99,6 +99,7 @@ namespace Gsplat
         GraphicsBuffer m_dummySkinBoneRowBuffer;
         GraphicsBuffer m_trajectoryFlowStateBuffer;
         GraphicsBuffer m_dummyTrajectoryFlowStateBuffer;
+        bool m_trajectoryFlowStatusLogged;
         ComputeShader m_trajectoryFlowStateCompute;
         int m_trajectoryFlowInitKernel = -1;
         int m_trajectoryFlowStepKernel = -1;
@@ -367,7 +368,23 @@ namespace Gsplat
                 || spark.UsesVertexTextures || spark.UploadedCount != SplatCount
                 || flow.AppearanceMapBuffer == null
                 || flow.AppearanceMapCount != (int)SplatCount)
+            {
+                if (!m_trajectoryFlowStatusLogged)
+                {
+                    string resourceType = GsplatResource?.GetType().Name ?? "null";
+                    uint uploaded = GsplatResource?.UploadedCount ?? 0;
+                    bool textures = GsplatResource is GsplatResourceSpark candidate
+                        && candidate.UsesVertexTextures;
+                    Debug.LogWarning(
+                        $"JST_TRAJECTORY_FLOW_INACTIVE active={flow && flow.isActiveAndEnabled} " +
+                        $"resource={resourceType} vertexTextures={textures} " +
+                        $"uploaded={uploaded:N0}/{SplatCount:N0} " +
+                        $"mapBuffer={flow?.AppearanceMapBuffer != null} " +
+                        $"mapCount={flow?.AppearanceMapCount ?? 0:N0}");
+                    m_trajectoryFlowStatusLogged = true;
+                }
                 return false;
+            }
 
             m_trajectoryFlowStateCompute ??=
                 Resources.Load<ComputeShader>("JstTrajectoryFlowState");
@@ -398,6 +415,11 @@ namespace Gsplat
                     k_trajectoryFlowMap, flow.AppearanceMapBuffer);
                 m_trajectoryFlowStateCompute.Dispatch(m_trajectoryFlowInitKernel,
                     Mathf.CeilToInt(SplatCount / 256f), 1, 1);
+                if (!m_trajectoryFlowStatusLogged)
+                {
+                    Debug.Log($"JST_TRAJECTORY_FLOW_RUNTIME_ACTIVE count={SplatCount:N0}");
+                    m_trajectoryFlowStatusLogged = true;
+                }
             }
 
             if (m_lastTrajectoryFlowFrame != Time.frameCount)

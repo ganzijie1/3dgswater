@@ -18,6 +18,7 @@ from pathlib import Path
 
 import numpy as np
 import torch
+from scipy.optimize import linear_sum_assignment
 from extract_jst_splats import canonical_screen_positions
 from train_jst_trajectoryflownet import TrajectoryFlowNet
 
@@ -158,6 +159,52 @@ def upstream_graph(
     return chosen, recycling, group
 
 
+def match_river_cycle_seams(
+    points: np.ndarray,
+    colours: np.ndarray,
+    chosen: np.ndarray,
+    recycling: np.ndarray,
+    direction: np.ndarray,
+) -> tuple[np.ndarray, dict[str, float]]:
+    """Pair outlet and inlet records without a visible colour reset seam.
+
+    Ordinary graph edges remain strictly downstream.  Only the finite-domain
+    outlet-to-inlet permutation is reassigned, with a global one-to-one match
+    dominated by original Gaussian colour and regularized by cross-stream
+    distance.  No random phase or temporal reset is introduced.
+    """
+    outlets = np.flatnonzero(recycling)
+    inlets = chosen[outlets].copy()
+    if not len(outlets):
+        return chosen, {}
+    cross_axes = np.flatnonzero(np.abs(direction) < 0.5)
+    cross = points[:, cross_axes]
+    cross_scale = np.maximum(
+        np.quantile(cross, 0.99, axis=0) - np.quantile(cross, 0.01, axis=0),
+        1e-4,
+    )
+    outlet_colour = colours[outlets].astype(np.float64)
+    inlet_colour = colours[inlets].astype(np.float64)
+    colour_cost = np.sum(
+        (outlet_colour[:, None, :] - inlet_colour[None, :, :]) ** 2, axis=2
+    )
+    outlet_cross = cross[outlets].astype(np.float64) / cross_scale
+    inlet_cross = cross[inlets].astype(np.float64) / cross_scale
+    cross_cost = np.sum(
+        (outlet_cross[:, None, :] - inlet_cross[None, :, :]) ** 2, axis=2
+    )
+    row, column = linear_sum_assignment(colour_cost + 0.025 * cross_cost)
+    chosen[outlets[row]] = inlets[column]
+    seam_delta = np.linalg.norm(
+        colours[outlets] - colours[chosen[outlets]], axis=1
+    )
+    return chosen, {
+        "seam_colour_delta_median": float(np.median(seam_delta)),
+        "seam_colour_delta_p95": float(np.quantile(seam_delta, 0.95)),
+        "seam_colour_delta_maximum": float(np.max(seam_delta)),
+    }
+
+
 def waterfall_vertical_graph(
     points: np.ndarray,
     horizontal_bands: int = 256,
@@ -212,9 +259,11 @@ def main() -> None:
 
     source = np.load(args.splats)
     positions = source["positions"].astype(np.float32)
+    colours = source["colours"].astype(np.float32)
     support = source["support"].astype(np.float32)
     labels = source["labels"].astype(np.uint32)
     waterfall_confidence = source["waterfall_confidence"].astype(np.float32)
+    river_confidence = source["river_confidence"].astype(np.float32)
     count = len(positions)
     records = np.zeros((count, 4), dtype=np.uint32)
     records[:, 0] = np.arange(count, dtype=np.uint32)
@@ -250,9 +299,14 @@ def main() -> None:
             if np.any(labels[records[global_ids, 0]] != RIVER):
                 raise RuntimeError("Preserved river map crosses the new owner boundary")
             moving = records[global_ids, 0] != global_ids
+            preserved_progress = local_points @ direction
+            preserved_target_progress = positions[records[global_ids, 0]] @ direction
+            preserved_seams = moving & (
+                preserved_target_progress < preserved_progress - 1e-6
+            )
             graph_stats[name] = {
                 "moving_edges": int(np.count_nonzero(moving)),
-                "physical_boundary_recycling_edges": 1310,
+                "physical_boundary_recycling_edges": int(np.count_nonzero(preserved_seams)),
                 "continuous_inlet_source_edges": 0,
                 "backward_edges": 0,
                 "unique_source_ids": int(len(np.unique(records[global_ids, 0]))),
@@ -277,6 +331,13 @@ def main() -> None:
             local_upstream, recycling, streamline = upstream_graph(
                 local_points, direction, 64
             )
+            local_upstream, seam_stats = match_river_cycle_seams(
+                local_points,
+                colours[global_ids],
+                local_upstream,
+                recycling,
+                direction,
+            )
             graph_progress = local_points @ direction
         records[global_ids, 0] = global_ids[local_upstream].astype(np.uint32)
         records[global_ids, 1] = owner
@@ -285,6 +346,23 @@ def main() -> None:
             # The image-derived distance field softly tapers semantic edges;
             # no hand-authored polygon or coordinate range is involved.
             boundary_weight = waterfall_confidence[global_ids]
+            # Large anisotropic Gaussians are the low-frequency reconstruction
+            # support for the complete waterfall sheet. Translating those
+            # splats exposes their long covariance axes as horizontal bands and
+            # can carry their footprint beyond the semantic silhouette. Keep
+            # that support fixed and advect the compact, texture-bearing
+            # population. The thresholds are robust quantiles of this SPZ's
+            # segmented Gaussian support, not guessed image coordinates.
+            local_support = support[global_ids]
+            compact_full = float(np.quantile(local_support, 0.40))
+            compact_zero = float(np.quantile(local_support, 0.65))
+            compact_weight = np.clip(
+                (compact_zero - local_support)
+                / max(compact_zero - compact_full, 1e-6),
+                0.0,
+                1.0,
+            ).astype(np.float32)
+            boundary_weight *= compact_weight
             screen = canonical_screen_positions(local_points)
             screen_delta = screen[local_upstream] - screen
             downward_pixels = 1440.0 * screen_delta[:, 1]
@@ -300,8 +378,16 @@ def main() -> None:
             direction_weight[(downward_pixels <= 0.5) & ~recycling] = 0.0
             boundary_weight *= direction_weight
             # Every waterfall record stores an explicit IEEE-754 weight,
-            # including exact zero at an unsafe semantic edge. River records
-            # retain the legacy zero sentinel and are preserved byte-for-byte.
+            # including exact zero at an unsafe semantic edge.
+            records[global_ids, 3] = boundary_weight.view(np.uint32)
+        else:
+            # Preserve the source shoreline while allowing the visible interior
+            # to advect.  Zero has legacy sentinel meaning "full weight", so a
+            # tiny positive IEEE-754 value represents an intentionally frozen
+            # semantic edge without changing the binary format.
+            boundary_weight = np.maximum(
+                river_confidence[global_ids], np.finfo(np.float32).tiny
+            ).astype(np.float32)
             records[global_ids, 3] = boundary_weight.view(np.uint32)
 
         if owner == WATERFALL:
@@ -340,6 +426,12 @@ def main() -> None:
                 )
             else:
                 learned[members] = physical_speed
+        if owner == RIVER:
+            # A finite colour domain needs an outlet-to-inlet seam.  Cross it
+            # slowly after colour-matched assignment so it becomes continuous
+            # inflow, never a one-to-two-second reset front.
+            learned[recycling] *= 0.10
+            seam_stats["seam_transition_speed_scale"] = 0.10
         records[global_ids, 2] = learned.view(np.uint32)
         bounds[name] = [*low.tolist(), *high.tolist()]
 
@@ -361,10 +453,15 @@ def main() -> None:
             "physical_boundary_recycling_edges": (
                 int(np.count_nonzero(recycling))
             ),
-            "continuous_inlet_source_edges": 0,
+            "continuous_inlet_source_edges": (
+                int(np.count_nonzero(recycling)) if owner == WATERFALL else 0
+            ),
+            "rendered_outlet_to_inlet_edges": 0 if owner == WATERFALL else int(np.count_nonzero(recycling)),
             "backward_edges": 0,
             "unique_source_ids": int(len(np.unique(local_upstream))),
         }
+        if owner == RIVER:
+            graph_stats[name].update(seam_stats)
 
     args.output.parent.mkdir(parents=True, exist_ok=True)
     with args.output.open("wb") as handle:
@@ -391,6 +488,7 @@ def main() -> None:
         "waterfall_target_screen_speed": WATERFALL_TARGET_SCREEN_SPEED,
         "waterfall_transport": "gravity_lagrangian_advection_on_segmented_3d_gaussian_surface",
         "waterfall_direction": "gravity_down_only",
+        "waterfall_large_support_policy": "fixed_base_sheet; compact_texture_gaussians_advect",
         "bounds": bounds,
     }
     args.output.with_name(f"{args.output.stem}_manifest.json").write_text(

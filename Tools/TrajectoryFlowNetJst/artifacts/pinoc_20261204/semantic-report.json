@@ -1,0 +1,13 @@
+{
+  "source_image": "E:\\game\\dev-gzj\\JST2-PINOC-Complete-20261204\\JST-2-source-panorama.png",
+  "source_sha256": "f55fecf3ccd1fcfa8eba8f042008b7454fa965fef30f2772d520495819436ebb",
+  "method": "image-derived vertical/horizontal seeds plus GrabCut connected components",
+  "final_boundary": "source-image colour and connectivity; no hand polygon",
+  "sheet_pixels": 48881,
+  "impact_pixels": 15351,
+  "river_pixels": 597628,
+  "waterfall_river_overlap_pixels": 0,
+  "sheet_sha256": "60b2dc762bb8c8076a2f4ae72b9b25fa890e1369446ef092275287a2cf0a17de",
+  "impact_sha256": "3d502957a448205ff5c4f664683b2ea74dbcd3016fca633e528c60cc18fb0797",
+  "river_sha256": "31a72c0be1673efaec315cd6d1e2da310e698d5ae9acce7f6c05c4a80a4d2159"
+}

@@ -1,0 +1,59 @@
+{
+  "count": 1048576,
+  "owner_counts": {
+    "static": 978357,
+    "waterfall": 10067,
+    "river": 60152
+  },
+  "waterfall_outside_semantic_mask": 0,
+  "river_outside_semantic_mask": 0,
+  "owner_record_mismatch": 0,
+  "cross_owner_edges": 0,
+  "waterfall_non_downward_edges": 0,
+  "river_backward_edges": 0,
+  "river_cycle_seam_edges": 771,
+  "river_cycle_seam_colour_delta": {
+    "minimum": 0.012773946858942509,
+    "p05": 0.0521493274718523,
+    "median": 0.1408996880054474,
+    "p95": 0.37091994285583496,
+    "maximum": 0.41979387402534485
+  },
+  "waterfall_downward_pixels_per_edge": {
+    "minimum": 0.5096626281738281,
+    "p05": 2.395942211151123,
+    "median": 15.57835578918457,
+    "p95": 156.81603622436523,
+    "maximum": 379.93597412109375
+  },
+  "waterfall_confidence": {
+    "minimum": 0.0,
+    "p05": 0.0,
+    "median": 1.0,
+    "p95": 1.0,
+    "maximum": 1.0
+  },
+  "river_confidence": {
+    "minimum": 0.0,
+    "p05": 0.0,
+    "median": 1.0,
+    "p95": 1.0,
+    "maximum": 1.0
+  },
+  "transport_waterfall_weight": {
+    "minimum": 0.0,
+    "p05": 0.0,
+    "median": 0.0,
+    "p95": 1.0,
+    "maximum": 1.0
+  },
+  "transport_river_weight": {
+    "minimum": 1.1754943508222875e-38,
+    "p05": 1.1754943508222875e-38,
+    "median": 1.0,
+    "p95": 1.0,
+    "maximum": 1.0
+  },
+  "status": "pass",
+  "failures": {}
+}
