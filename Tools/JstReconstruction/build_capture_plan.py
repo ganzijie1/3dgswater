@@ -48,15 +48,15 @@ def flatten(matrix: np.ndarray) -> list[float]:
 
 def read_source_manifest(path: Path, planning_geometry: Path) -> dict:
     payload = json.loads(path.read_text(encoding="utf-8"))
-    if payload.get("schema") != "jst.hy_world.normalized-source.v1":
-        raise RuntimeError("unexpected normalized source manifest schema")
+    if payload.get("schema") not in {"jst.hy_world.normalized-source.v1", "jst.visual-source.v1"}:
+        raise RuntimeError("unexpected visual source manifest schema")
     if payload.get("normalized_collision_mesh_sha256") != sha256(planning_geometry):
         raise RuntimeError("planning geometry hash does not match normalized source manifest")
     visual = Path(payload["source_scene_spz"])
     if not visual.is_file() or payload.get("source_scene_spz_sha256") != sha256(visual):
         raise RuntimeError("visual SPZ is missing or does not match normalized source manifest")
     if payload.get("visual_source_status") != "approved_translation_consistent":
-        raise RuntimeError("normalized source manifest has not approved the visual source")
+        raise RuntimeError("visual source manifest has not approved the visual source")
     return payload
 
 
@@ -234,12 +234,17 @@ def build_plan(
             }
         )
 
+    status_reason = (
+        "Approved translation-consistent source and calibrated route are ready; RGB/depth/masks are not captured."
+        if normalized_source
+        else "Collision-derived route only. RGB frames require an approved translation-consistent visual source."
+    )
     plan = {
         "schema": "jst.multiview.capture-plan.v1",
         "generated_utc": datetime.now(timezone.utc).isoformat(),
         "coordinate_system": "Unity left-handed, +X right, +Y up, +Z forward; matrices are row-major arrays",
         "status": "planned_not_captured",
-        "status_reason": "Collision-derived route only. RGB frames require an approved translation-consistent visual source.",
+        "status_reason": status_reason,
         "source": source,
         "intrinsics": {
             "width": width,
@@ -265,11 +270,16 @@ def build_plan(
     }
     output.parent.mkdir(parents=True, exist_ok=True)
     output.write_text(json.dumps(plan, ensure_ascii=False, indent=2), encoding="utf-8")
+    source_line = (
+        "The visual source passed the translated-view parallax gate.\n"
+        if normalized_source
+        else "A translation-consistent visual source is still missing.\n"
+    )
     (output.parent / "STATUS.txt").write_text(
         "PLANNED_NOT_CAPTURED\n"
         "The route and fixed camera calibration are ready.\n"
-        "Do not train from the legacy panorama-only SPZ.\n"
-        "RGB/depth/masks must come from a translation-consistent visual source.\n",
+        + source_line
+        + "Do not train until RGB capture and reviewed water masks pass their gates.\n",
         encoding="utf-8",
     )
     return plan

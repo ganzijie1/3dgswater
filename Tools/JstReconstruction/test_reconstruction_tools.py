@@ -25,6 +25,80 @@ def digest(path: Path) -> str:
 
 
 class ReconstructionToolsTest(unittest.TestCase):
+    def test_prepare_splat_track_applies_recorded_coordinate_transform(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="jst-track-test-") as temporary:
+            root = Path(temporary)
+            scene = root / "scene.spz"
+            scene.write_bytes(b"track-source")
+            source_manifest = root / "source.json"
+            source_manifest.write_text(
+                json.dumps(
+                    {
+                        "schema": "jst.visual-source.v1",
+                        "visual_source_status": "approved_translation_consistent",
+                        "offline_renderer_unity_to_working_matrix": [
+                            1, 0, 0, 0,
+                            0, -1, 0, 0,
+                            0, 0, -1, 0,
+                            0, 0, 0, 1,
+                        ],
+                    }
+                ),
+                encoding="utf-8",
+            )
+            plan = root / "plan.json"
+            plan.write_text(
+                json.dumps(
+                    {
+                        "schema": "jst.multiview.capture-plan.v1",
+                        "source": {
+                            "visual_source_status": "approved_translation_consistent",
+                            "normalized_source_manifest": str(source_manifest),
+                            "normalized_source_manifest_sha256": digest(source_manifest),
+                        },
+                        "intrinsics": {
+                            "width": 1280,
+                            "height": 720,
+                            "vertical_fov_degrees": 60.0,
+                        },
+                        "frames": [
+                            {
+                                "frame_id": "frame_0",
+                                "rgb_path": "images/frame_0.png",
+                                "split": "train",
+                                "station_id": 0,
+                                "transforms": {
+                                    "unity_c2w": [
+                                        1, 0, 0, 2,
+                                        0, 1, 0, 3,
+                                        0, 0, 1, 4,
+                                        0, 0, 0, 1,
+                                    ]
+                                },
+                            }
+                        ],
+                    }
+                ),
+                encoding="utf-8",
+            )
+            track = root / "track.json"
+            subprocess.run(
+                [
+                    sys.executable,
+                    str(HERE / "prepare_splat_transform_capture.py"),
+                    str(plan),
+                    "--output",
+                    str(track),
+                ],
+                check=True,
+                capture_output=True,
+                text=True,
+            )
+            frame = json.loads(track.read_text(encoding="utf-8"))["frames"][0]
+            np.testing.assert_allclose(frame["position"], [2.0, -3.0, -4.0])
+            np.testing.assert_allclose(frame["target"], [2.0, -3.0, -5.0])
+            np.testing.assert_allclose(frame["up"], [0.0, -1.0, 0.0])
+
     def test_hy_world_normalization_and_approved_plan(self) -> None:
         with tempfile.TemporaryDirectory(prefix="jst-reconstruction-test-") as temporary:
             root = Path(temporary)

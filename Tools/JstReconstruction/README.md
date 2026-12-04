@@ -35,6 +35,37 @@ python Tools/JstReconstruction/validate_capture_plan.py `
 Do not run 3DGS training while `visual_source_status` is anything other than
 `approved_translation_consistent`.
 
+## Recovered JST-2 SPZ source audit
+
+The repository snapshot contains a real 1,048,576-Gaussian JST-2 SPZ, but its
+original generator identity is not recoverable.  It may be registered only as
+`recovered_existing_3dgs`; the tooling must never relabel it as HY-World.  The
+registration command renders a deterministic 0.5 m translated pair and rejects
+an image-plane source unless a fundamental model explains the correspondence
+substantially better than a homography:
+
+```powershell
+python Tools/JstReconstruction/register_existing_spz_source.py `
+  --spz Assets/JST/JST2_WaterfallWorld.spz `
+  --planning-geometry Tools/CollisionMeshJst/Generated/jst2-solid-runtime-unity.collision.glb `
+  --collision-asset Assets/JST/Collision/JST2_StaticCollision_Candidate.fbx `
+  --splat-transform Tools/CollisionMeshJst/node_modules/.bin/splat-transform.cmd `
+  --output E:\game\dev-gzj\JST-Multiview-Dataset\source_manifest.json `
+  --smoke-dir E:\game\dev-gzj\JST-Multiview-Dataset\source-smoke `
+  --gpu 1
+```
+
+`prepare_splat_transform_capture.py` converts every approved Unity camera pose
+to a single offline camera track using the exact recorded coordinate transform.
+GPU 1 is the Intel adapter, so this renderer does not take VRAM from the open
+Unity editor on the RTX 3060.
+
+Translation consistency is not the same as complete view coverage.  Run
+`validate_source_coverage.py` on translated smoke views before a full capture.
+It rejects exact clear-color holes, dark low-chroma void clouds, and severe
+splat blur.  A failed report means the recovered source cannot supervise the
+full route; use a newly generated source world rather than lowering thresholds.
+
 ## Optional Hy-World 2.1 source-world acquisition
 
 Tencent TokenHub can create a translated 3D source world from a public image.
