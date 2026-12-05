@@ -117,6 +117,10 @@ public static class JstWorldSetup
         if (trajectoryBridge == null)
             trajectoryBridge = renderer.gameObject.AddComponent<TrajectoryFlowNetBridge>();
         trajectoryBridge.enabled = true;
+        var impactSplash = renderer.GetComponent<JstImpactSplash>();
+        if (impactSplash == null)
+            impactSplash = renderer.gameObject.AddComponent<JstImpactSplash>();
+        impactSplash.enabled = true;
         Selection.activeGameObject = player;
         EditorSceneManager.SaveScene(scene, ScenePath);
         AssetDatabase.SaveAssets();

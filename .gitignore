@@ -9,6 +9,10 @@
 [Mm]emoryCaptures/
 [Rr]ecordings/
 
+# Python generated state (training outputs are committed explicitly)
+__pycache__/
+*.py[cod]
+
 # IDE generated files
 .vs/
 .idea/
@@ -30,4 +34,3 @@ Desktop.ini
 *.pfx
 *.p12
 *.key
-

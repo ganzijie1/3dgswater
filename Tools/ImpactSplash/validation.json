@@ -1,0 +1,37 @@
+{
+  "passed": true,
+  "checks": {
+    "header": true,
+    "shape": true,
+    "finite": true,
+    "bounded": true,
+    "hidden_wrap": true,
+    "gravity_arc": true,
+    "has_visible_secondary_phase": true,
+    "trajectoryflownet_export_accepted": true,
+    "training_hash_matches_asset": true,
+    "forbidden_runtime_shortcuts_absent": true
+  },
+  "asset_sha256": "8dbfdd349c68c43dbb1ac4be367b60297d544d8b1422ae1e8f5047414163b016",
+  "particles": 384,
+  "frames": 121,
+  "fps": 60.0,
+  "water_colour": [
+    0.718191385269165,
+    0.9053745269775391,
+    0.9237613677978516
+  ],
+  "visible_samples": 6699,
+  "median_rise": 0.13402876257896423,
+  "position_min": [
+    -1.105590581893921,
+    -0.2544921934604645,
+    0.5969143509864807
+  ],
+  "position_max": [
+    -0.12239409983158112,
+    -0.05474047362804413,
+    1.9032634496688843
+  ],
+  "forbidden_tokens": []
+}

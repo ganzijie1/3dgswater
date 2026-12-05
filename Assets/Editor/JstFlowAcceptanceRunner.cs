@@ -12,6 +12,9 @@ public static class JstFlowAcceptanceRunner
     static double startedAt;
     static int stage;
     static bool enterRequested;
+    static bool splashSeen;
+    static bool switchOffVerified;
+    static bool failed;
     const int CaptureCount = 36;
 
     static JstFlowAcceptanceRunner()
@@ -82,6 +85,9 @@ public static class JstFlowAcceptanceRunner
         SessionState.EraseBool(ArmedKey);
         startedAt = EditorApplication.timeSinceStartup;
         stage = 0;
+        splashSeen = false;
+        switchOffVerified = false;
+        failed = false;
         Directory.CreateDirectory("Logs/JstFlowAcceptance");
         EditorApplication.update += Observe;
         Debug.Log($"JST_WATER_SEQUENCE_BEGIN camera=fixed frames={CaptureCount} interval=1.0s");
@@ -97,14 +103,49 @@ public static class JstFlowAcceptanceRunner
         double elapsed = EditorApplication.timeSinceStartup - startedAt;
         if (stage < CaptureCount && elapsed >= 3.0 + stage)
         {
-            Capture($"water-flow-{stage:D2}.png");
+            var splash = Object.FindAnyObjectByType<JstImpactSplash>();
+            var flow = Object.FindAnyObjectByType<Gsplat.GsplatTrajectoryFlow>();
+            if (splash == null || splash.FallbackLatched || flow == null || !flow.enabled)
+            {
+                failed = true;
+                Debug.LogError($"JST_SPLASH_ACCEPTANCE_FAIL stage={stage} reason={splash?.FallbackReason ?? "missing_component_or_main_flow"}");
+            }
+            int visible = splash != null ? splash.LastVisibleCount : 0;
+            splashSeen |= visible > 0;
+            if (stage == 10 && splash != null)
+                splash.SplashEnabled = false;
+            if (stage == 12 && splash != null)
+            {
+                switchOffVerified = visible == 0 && flow != null && flow.enabled;
+                splash.SplashEnabled = true;
+            }
+            if (stage == 20)
+            {
+                var player = GameObject.Find("Player Camera");
+                if (player != null)
+                    player.transform.rotation = Quaternion.Euler(0, 7, 0);
+            }
+            if (stage == 26)
+            {
+                var player = GameObject.Find("Player Camera");
+                if (player != null)
+                    player.transform.rotation = Quaternion.Euler(-3, -7, 0);
+            }
+            Capture($"impact-flow-{stage:D2}.png");
+            Debug.Log($"JST_SPLASH_OBSERVATION stage={stage} enabled={splash?.SplashEnabled} visible={visible} fallback={splash?.FallbackLatched}");
             stage++;
         }
         else if (stage == CaptureCount)
         {
             Debug.Log("JST_WATER_SEQUENCE_COMPLETE camera=fixed duration=38s");
+            failed |= !splashSeen || !switchOffVerified;
+            string report = $"{{\n  \"passed\": {(!failed).ToString().ToLowerInvariant()},\n  \"splash_seen\": {splashSeen.ToString().ToLowerInvariant()},\n  \"switch_off_verified\": {switchOffVerified.ToString().ToLowerInvariant()},\n  \"duration_seconds\": 38\n}}";
+            File.WriteAllText(Path.Combine("Logs", "JstFlowAcceptance", "impact-acceptance.json"), report);
+            Debug.Log(failed ? "JST_SPLASH_ACCEPTANCE_FAILED" : "JST_SPLASH_ACCEPTANCE_PASSED");
             EditorApplication.update -= Observe;
             stage++;
+            if (Application.isBatchMode)
+                EditorApplication.Exit(failed ? 5 : 0);
         }
     }
 

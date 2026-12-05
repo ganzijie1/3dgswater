@@ -1,0 +1,29 @@
+{
+  "format": "JSTSPLH1",
+  "version": 1,
+  "semantic_npz_sha256": "760eb32b2acdf551899c83e316e957852b61aa09f19868b9216eb2477b418e50",
+  "impact_mask_sha256": "3d502957a448205ff5c4f664683b2ea74dbcd3016fca633e528c60cc18fb0797",
+  "impact_gaussians": 2662,
+  "particles": 384,
+  "frames": 121,
+  "fps": 60.0,
+  "pool_y": -0.2294921875,
+  "domain_low": [
+    -1.1279290914535522,
+    -0.4094921946525574,
+    0.5494305491447449
+  ],
+  "domain_high": [
+    0.021251797676086426,
+    0.569439673865283,
+    1.868860458886182
+  ],
+  "pressure_iterations": 80,
+  "divergence_l2_before": 2.2994208335876465,
+  "divergence_l2_after": 0.9294865727424622,
+  "cfl": 0.6564903960859864,
+  "visible_reset_count": 0,
+  "asset_sha256": "5449f69af58a4ee58346f281fcde0aac3b15a7d50f08644f9552de4f51dc8108",
+  "training_npz_sha256": "8f922f5c67a5808e4ff688744ba565899be9f20fbd90755c4fad4059b5988457",
+  "method": "3d_grid_gravity_impact_hodge_projection_plus_ballistic_secondary_phase"
+}

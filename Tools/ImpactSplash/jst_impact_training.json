@@ -1,0 +1,23 @@
+{
+  "architecture": "TrajectoryFlowNet Net1 plus vector-potential Net2",
+  "dataset_sha256": "8f922f5c67a5808e4ff688744ba565899be9f20fbd90755c4fad4059b5988457",
+  "checkpoint_sha256": "c273a74920c9f11cc91b1202ba97ca60ea53b9da3273755005594fecfe95588e",
+  "output_sha256": "8dbfdd349c68c43dbb1ac4be367b60297d544d8b1422ae1e8f5047414163b016",
+  "device": "cuda",
+  "warmup_steps": 2200,
+  "physics_steps": 1,
+  "refine_steps": 3000,
+  "trajectory_rmse": 0.0174576286226511,
+  "network_export_accepted": true,
+  "fallback": null,
+  "history": [
+    {
+      "step": 1,
+      "total": 447.0369873046875,
+      "trajectory": 0.0008568770135752857,
+      "velocity": 27.07611083984375,
+      "compatibility": 26.97982406616211,
+      "navier_stokes": 193035.625
+    }
+  ]
+}
