@@ -1,0 +1,118 @@
+{
+  "case": "waterfall",
+  "checkpoint": "E:\\game\\dev-gzj\\JST-Unity-World\\Tools\\TrajectoryFlowNetJst\\artifacts\\models_v2\\jst_waterfall_trajectoryflownet.pt",
+  "checkpoint_sha256": "5ea942d91e7627c24ef4d9f7b3c939ae054814f840b398e5727711a25e874568",
+  "dataset_sha256": "1d53607433b3229fbf1ea72d9b322d9b0c55955ae0d43f4b3a65ef43c5e7dad5",
+  "evaluations": 226,
+  "history": [
+    {
+      "total": 80.65290069580078,
+      "trajectory": 0.021725323051214218,
+      "velocity": 0.0013075773604214191,
+      "compatibility": 2.654646158218384,
+      "navier_stokes": 77.77053833007812,
+      "evaluation": 1,
+      "reynolds": 100.0
+    },
+    {
+      "total": 9.127466201782227,
+      "trajectory": 0.02337627112865448,
+      "velocity": 0.14094047248363495,
+      "compatibility": 2.736219644546509,
+      "navier_stokes": 5.029959678649902,
+      "evaluation": 25,
+      "reynolds": 101.44137573242188
+    },
+    {
+      "total": 3.898221492767334,
+      "trajectory": 0.022653590887784958,
+      "velocity": 0.11344338953495026,
+      "compatibility": 2.1246650218963623,
+      "navier_stokes": 0.6394733190536499,
+      "evaluation": 50,
+      "reynolds": 103.28889465332031
+    },
+    {
+      "total": 2.741856575012207,
+      "trajectory": 0.0221914891153574,
+      "velocity": 0.06506387889385223,
+      "compatibility": 1.53938889503479,
+      "navier_stokes": 0.46004170179367065,
+      "evaluation": 75,
+      "reynolds": 104.28720092773438
+    },
+    {
+      "total": 1.9879796504974365,
+      "trajectory": 0.022002609446644783,
+      "velocity": 0.04291822761297226,
+      "compatibility": 1.1206943988800049,
+      "navier_stokes": 0.30391329526901245,
+      "evaluation": 100,
+      "reynolds": 105.56340789794922
+    },
+    {
+      "total": 1.5332993268966675,
+      "trajectory": 0.021194372326135635,
+      "velocity": 0.033389847725629807,
+      "compatibility": 0.8440603017807007,
+      "navier_stokes": 0.21017654240131378,
+      "evaluation": 125,
+      "reynolds": 106.95611572265625
+    },
+    {
+      "total": 1.1982135772705078,
+      "trajectory": 0.020278774201869965,
+      "velocity": 0.0261869914829731,
+      "compatibility": 0.6484553217887878,
+      "navier_stokes": 0.13747450709342957,
+      "evaluation": 150,
+      "reynolds": 108.40342712402344
+    },
+    {
+      "total": 0.9668434262275696,
+      "trajectory": 0.0191790871322155,
+      "velocity": 0.019188379868865013,
+      "compatibility": 0.49974632263183594,
+      "navier_stokes": 0.12179915606975555,
+      "evaluation": 175,
+      "reynolds": 109.85220336914062
+    },
+    {
+      "total": 0.7801697850227356,
+      "trajectory": 0.018151991069316864,
+      "velocity": 0.014280886389315128,
+      "compatibility": 0.3974865972995758,
+      "navier_stokes": 0.08691613376140594,
+      "evaluation": 200,
+      "reynolds": 111.24440002441406
+    },
+    {
+      "total": 0.6618523597717285,
+      "trajectory": 0.017364203929901123,
+      "velocity": 0.011185134761035442,
+      "compatibility": 0.32998910546302795,
+      "navier_stokes": 0.06874013692140579,
+      "evaluation": 225,
+      "reynolds": 112.30074310302734
+    }
+  ],
+  "validation": {
+    "x_relative_l2": 0.1493159830570221,
+    "x_rmse": 0.08622843027114868,
+    "x_mae": 0.06521868705749512,
+    "x_pearson": 0.9541630078091281,
+    "y_relative_l2": 0.21004720032215118,
+    "y_rmse": 0.09961231797933578,
+    "y_mae": 0.07237184047698975,
+    "y_pearson": 0.925467414628368,
+    "u_relative_l2": 702153778.0761719,
+    "u_rmse": 0.15515553951263428,
+    "u_mae": 0.08778445422649384,
+    "u_pearson": NaN,
+    "v_relative_l2": 0.22216789424419403,
+    "v_rmse": 0.15996091067790985,
+    "v_mae": 0.09948068857192993,
+    "v_pearson": NaN,
+    "reverse_velocity_fraction": 0.99365234375
+  }
+}

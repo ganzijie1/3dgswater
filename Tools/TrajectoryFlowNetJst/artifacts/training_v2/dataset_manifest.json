@@ -1,0 +1,9 @@
+{
+  "river_rows": 153600,
+  "waterfall_rows": 71195,
+  "river_mask_cells": 18007,
+  "river_min_downstream_velocity": 0.18000000715255737,
+  "river_reverse_cells": 0,
+  "river_data_sha256": "b185a37ba7dfd6846c78432b6d399b4111f8ec04563be1b22d8707342a34e476",
+  "waterfall_data_sha256": "21fc2b0f2f08fad76a6cf18dee48453ad518eac1d064fbb5e01a774c2cfa22b1"
+}

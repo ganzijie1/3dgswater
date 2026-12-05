@@ -1,0 +1,30 @@
+{
+  "format": "JSTFLOW2",
+  "count": 1048576,
+  "source_splats_sha256": "cc80cde3ab7160052b1b258aa270a257589241d882909ad1f9b49f64b7ecee02",
+  "river_checkpoint_sha256": "b27c7399376a4637bb4488946fd5f81569a5ebf6c5e0f01efd1b556ade5465e6",
+  "waterfall_checkpoint_sha256": "27ed2249243a7852bfb9583261f7f7ecd14d73f54f0074cb30363cdfe3b4e05e",
+  "output_sha256": "9bb2af13027b65279f1b5eb4cf4812de6d10c57ab04b63783167d69fd9c39b9d",
+  "owner_counts": {
+    "solid_or_unowned": 896462,
+    "waterfall": 1547,
+    "river": 150566
+  },
+  "cross_owner_edges": 0,
+  "geometry_displacement": 0.0,
+  "opacity_change": 0.0,
+  "bounds": {
+    "waterfall": [
+      -5.982480525970459,
+      4.22455358505249,
+      -2.2060770988464355,
+      7.8973259925842285
+    ],
+    "river": [
+      -3.1977758407592773,
+      -1.975915551185608,
+      3.270263671875,
+      2.469663143157959
+    ]
+  }
+}
