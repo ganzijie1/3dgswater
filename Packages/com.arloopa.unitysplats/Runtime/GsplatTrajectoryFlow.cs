@@ -10,6 +10,7 @@ namespace Gsplat
     [AddComponentMenu("UnitySplats/TrajectoryFlowNet Water Animator")]
     public sealed class GsplatTrajectoryFlow : MonoBehaviour
     {
+        public GraphicsBuffer MistBackground { get; set; }
         [StructLayout(LayoutKind.Sequential)]
         struct AppearanceRecord
         {

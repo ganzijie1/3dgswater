@@ -147,6 +147,7 @@ bool InitSplatData(SplatSource source, float4x4 modelView, bool antialiased,
             saturate(appearanceState.z));
         color.rgb = lerp(color.rgb, transportedColor, flowWeight);
     }
+    color.rgb = TfnAdvectAppearance(originalCenter, color.rgb, source.id);
     modelNormal = GsplatThinAxisNormal(quat, scale);
     GsplatApplySkinningSurface(source.id, modelCenter, cov, modelNormal);
     if (!InitCenter(modelView, modelCenter, center))

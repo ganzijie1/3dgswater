@@ -48,6 +48,9 @@ namespace Gsplat
         static readonly int k_trajectoryFlowState = Shader.PropertyToID("_TrajectoryFlowState");
         static readonly int k_trajectoryFlowStateEnabled = Shader.PropertyToID("_TrajectoryFlowStateEnabled");
         static readonly int k_trajectoryFlowMap = Shader.PropertyToID("_TrajectoryFlowMap");
+        static readonly int k_jstStaticMistMask = Shader.PropertyToID("_JstStaticMistMask");
+        static readonly int k_jstStaticMistSuppressionEnabled =
+            Shader.PropertyToID("_JstStaticMistSuppressionEnabled");
         static readonly int k_deltaTime = Shader.PropertyToID("_DeltaTime");
         static readonly int k_volumeEnabled = Shader.PropertyToID("_GsplatVolumeEnabled");
         static readonly int k_volumeDensity = Shader.PropertyToID("_GsplatVolumeDensity");
@@ -99,6 +102,7 @@ namespace Gsplat
         GraphicsBuffer m_dummySkinBoneRowBuffer;
         GraphicsBuffer m_trajectoryFlowStateBuffer;
         GraphicsBuffer m_dummyTrajectoryFlowStateBuffer;
+        GraphicsBuffer m_dummyStaticMistMaskBuffer;
         bool m_trajectoryFlowStatusLogged;
         ComputeShader m_trajectoryFlowStateCompute;
         int m_trajectoryFlowInitKernel = -1;
@@ -361,6 +365,21 @@ namespace Gsplat
             m_dummyTrajectoryFlowStateBuffer.SetData(new[] { Vector4.zero });
         }
 
+        void BindMistBackground(GraphicsBuffer background)
+        {
+            if (m_dummyStaticMistMaskBuffer == null)
+            {
+                m_dummyStaticMistMaskBuffer = new GraphicsBuffer(
+                    GraphicsBuffer.Target.Structured, 1, sizeof(uint))
+                {
+                    name = "Gsplat.DisabledStaticMistMask"
+                };
+                m_dummyStaticMistMaskBuffer.SetData(new uint[] { 0u });
+            }
+            m_propertyBlock.SetBuffer(k_jstStaticMistMask, background ?? m_dummyStaticMistMaskBuffer);
+            m_propertyBlock.SetInteger(k_jstStaticMistSuppressionEnabled, background != null ? 1 : 0);
+        }
+
         bool UpdateTrajectoryFlowState(GsplatTrajectoryFlow flow)
         {
             if (!flow || !flow.isActiveAndEnabled
@@ -576,6 +595,8 @@ namespace Gsplat
             ResetTrajectoryFlowState();
             m_dummyTrajectoryFlowStateBuffer?.Dispose();
             m_dummyTrajectoryFlowStateBuffer = null;
+            m_dummyStaticMistMaskBuffer?.Dispose();
+            m_dummyStaticMistMaskBuffer = null;
         }
 
         public void ForceRefresh()
@@ -664,6 +685,12 @@ namespace Gsplat
             uint drawCount = GsplatSorter.Instance.GetCpuDrawCount(SorterResource, m_remainingCount);
             if (drawCount == 0)
                 return;
+
+            // D3D12 requires every declared SRV to be bound even when the shader
+            // branch using it is disabled. The production scene intentionally has
+            // no experimental mist component, so provide a zero mask until that
+            // component installs its real global mask and enables suppression.
+            BindMistBackground(trajectoryFlow ? trajectoryFlow.MistBackground : null);
 
             m_propertyBlock.SetInteger(k_splatCount, (int)drawCount);
             m_propertyBlock.SetInteger(k_gammaToLinear, gammaToLinear ? 1 : 0);

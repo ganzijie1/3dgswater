@@ -5,6 +5,8 @@ int _TrajectoryFlowEnabled;
 int _TrajectoryFlowPass;
 int _TrajectoryFlowStateEnabled;
 StructuredBuffer<float4> _TrajectoryFlowState;
+StructuredBuffer<uint> _JstStaticMistMask;
+int _JstStaticMistSuppressionEnabled;
 
 float3 TfnTransformPoint(float3 p, float3 color, uint id, float phase)
 {
@@ -20,6 +22,12 @@ float4 TfnAppearanceState(uint id)
 
 float3 TfnAdvectAppearance(float3 p, float3 color, uint id)
 {
+    if (_JstStaticMistSuppressionEnabled != 0)
+    {
+        uint rgb = _JstStaticMistMask[id];
+        if (rgb != 0u)
+            color *= float3(rgb & 255u, (rgb >> 8) & 255u, (rgb >> 16) & 255u) / 255.0;
+    }
     return color;
 }
 
